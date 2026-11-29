@@ -33,12 +33,12 @@ test('公開列表以台北午夜判定結束，排除無效日期並保留原�
 
 test('行程頁的計數、搜尋、時間軸與月曆皆使用公開篩選後的資料', () => {
   const page = read('src/app/schedule/page.tsx')
-  assert.match(page, /const events = listCurrentEvents\(await getPublishedEvents\(\{ throwOnQueryError: true \}\)\)/)
+  assert.match(page, /const events = listUpcomingEvents\(await getPublishedEvents\(\{ throwOnQueryError: true \}\)\)/)
   assert.match(page, /共 \{events\.length\}/)
   assert.match(page, /<ScheduleClient events=\{events\}/)
 
   const client = read('src/app/schedule/ScheduleClient.tsx')
-  assert.match(client, /const events = useMemo\(\(\) => listCurrentEvents\(publishedEvents\)/)
+  assert.match(client, /const events = useMemo\(\(\) => listUpcomingEvents\(publishedEvents\)/)
   assert.match(client, /const filtered = useMemo\([\s\S]*?return events\.filter\(/)
   assert.match(client, /counts\.set\(category\.id, events\.filter\(/)
   assert.match(client, /categoryCounts=\{categoryCounts\}/)

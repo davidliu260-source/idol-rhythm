@@ -1,6 +1,8 @@
-import { taipeiToday, toDateKey, addDaysToKey, diffDayKeys, isEventEnded, isEventOngoing, eventEndKey } from './taipeiDate'
+import { listUpcomingEvents } from './upcomingEvents'
+import { taipeiToday, toDateKey, addDaysToKey, diffDayKeys } from './taipeiDate'
 export { toDateKey, addDaysToKey, diffDayKeys } from './taipeiDate'
 // T32 首頁英雄卡：今天統一為台北曆日。
+// 「下一場活動」與「接下來」清單同一套排序：進行中 → 日期 → 有鐘點的排在時間未定前面 → 再比時間。
 export interface HeroDateInput { date: string; endDate?: string | null; time?: string | null }
 export interface HeroDateParts { month: number; day: number; weekday: string; timeLabel: string; rangeEndLabel: string | null }
 export interface SubtitleClause { lead: string; strong: string }
@@ -9,19 +11,8 @@ export function heroScrimBackground(startAlpha: number, endAlpha: number): strin
   return `linear-gradient(150deg, rgba(0, 0, 0, ${startAlpha}) 0%, rgba(0, 0, 0, ${endAlpha}) 100%)`
 }
 export function getLocalDateKey(now: Date): string { return taipeiToday(now) }
-export function selectNextEvent<T extends { date: string; endDate?: string | null }>(events: readonly T[], now: Date = new Date()): T | null {
-  const today = taipeiToday(now)
-  let ongoing: T | null = null
-  let future: T | null = null
-  for (const event of events) {
-    const start = toDateKey(event.date)
-    if (start === null || isEventEnded(event, now) !== false) continue
-    if (start === today) return event
-    if (isEventOngoing(event, now)) {
-      if (ongoing === null || eventEndKey(event)! < eventEndKey(ongoing)!) ongoing = event
-    } else if (start > today && (future === null || start < toDateKey(future.date)!)) future = event
-  }
-  return ongoing ?? future
+export function selectNextEvent<T extends { id: string; date: string; endDate?: string | null; time?: string | null }>(events: readonly T[], now: Date = new Date()): T | null {
+  return listUpcomingEvents(events, now)[0] ?? null
 }
 export function getDaysUntil(event: { date: string }, now: Date = new Date()): number | null {
   const key = toDateKey(event.date)

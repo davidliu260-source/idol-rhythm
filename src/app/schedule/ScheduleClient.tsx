@@ -8,7 +8,7 @@ import type { Event } from '@/lib/mockEvents'
 import { formatEventDate, EVENT_SUBTYPE_LABELS } from '@/lib/mockEvents'
 import type { EventSubType } from '@/lib/types'
 import { groupScheduleEvents } from '@/lib/scheduleGroups'
-import { listCurrentEvents } from '@/lib/upcomingEvents'
+import { listUpcomingEvents } from '@/lib/upcomingEvents'
 import { useAppState } from '@/lib/appState'
 import { getEventOfficialNoticeUrl } from '@/lib/officialNotice'
 import ScheduleTrackCard from './ScheduleTrackCard'
@@ -53,7 +53,7 @@ const SUBTYPE_SEARCH_KEYWORDS: Partial<Record<string, string>> = {
 }
 
 export default function ScheduleClient({ events: publishedEvents }: Props) {
-  const events = useMemo(() => listCurrentEvents(publishedEvents), [publishedEvents])
+  const events = useMemo(() => listUpcomingEvents(publishedEvents), [publishedEvents])
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState<ScheduleCategory>('all')
   const [view, setView] = useState<ViewMode>('timeline')
