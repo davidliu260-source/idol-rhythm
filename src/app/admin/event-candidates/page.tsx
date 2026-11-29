@@ -3,7 +3,8 @@ export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import { ArrowLeft, FileSearch, Plus, Sparkles, Database } from 'lucide-react'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
-import { getCurrentAdmin } from '@/lib/supabase/adminAuth'
+import { requireAdminPage } from '@/lib/supabase/requireAdminPage'
+import { formatAdminQueryError } from '@/lib/supabase/adminSafeError'
 import CrawlerButton from './CrawlerButton'
 import CandidatesClient from './CandidatesClient'
 
@@ -44,7 +45,7 @@ async function getCandidates(): Promise<{ candidates: Candidate[]; error: string
   if (error) {
     return {
       candidates: [],
-      error: `查詢候選失敗：${error.code ? `[${error.code}] ` : ''}${error.message}`,
+      error: formatAdminQueryError(error, '查詢候選失敗'),
     }
   }
 
@@ -79,10 +80,8 @@ async function getCandidates(): Promise<{ candidates: Candidate[]; error: string
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function AdminCandidatesPage() {
-  const [{ isAdmin }, { candidates, error }] = await Promise.all([
-    getCurrentAdmin(),
-    getCandidates(),
-  ])
+  const { isAdmin } = await requireAdminPage()
+  const { candidates, error } = await getCandidates()
 
   const pendingCount = candidates.filter((c) => c.reviewStatus === 'pending').length
   const approvedCount = candidates.filter((c) => c.reviewStatus === 'approved').length
