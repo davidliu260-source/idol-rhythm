@@ -5,6 +5,7 @@ import { LayoutDashboard, Users, CalendarCheck, Clock, FileSearch, ChevronRight,
 import { getAdminStats } from '@/lib/supabase/adminStats'
 import { getCurrentAdmin } from '@/lib/supabase/adminAuth'
 import CrawlerAlertsBanner from '@/components/admin/CrawlerAlertsBanner'
+import SentryTestErrorButton from '@/components/admin/SentryTestErrorButton'
 
 export default async function AdminPage() {
   const [{ isAdmin, user, diag }, stats] = await Promise.all([
@@ -89,6 +90,12 @@ export default async function AdminPage() {
               )}
             </p>
           </div>
+        </div>
+      )}
+
+      {isAdmin && (
+        <div className="px-4 mb-4">
+          <SentryTestErrorButton />
         </div>
       )}
 
