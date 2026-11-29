@@ -23,16 +23,16 @@ export default function ForgotPasswordPage() {
     <AuthPageLayout
       backHref="/login"
       backLabel="返回登入"
-      eyebrow="RECOVERY ACCESS"
+      eyebrow="IDOL · RHYTHM"
       title="忘記密碼"
       description="輸入註冊時使用的 email，我們會寄一封重設密碼連結。點開連結後，就能回來設定新密碼。"
       icon={<KeyRound className="h-5 w-5" />}
       headerAside={
         <>
-          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-white/40">
-            Recovery
+          <p className="text-[10px] font-medium tracking-[0.08em] text-white/40">
+            重設密碼
           </p>
-          <p className="mt-1 text-xs font-semibold text-white">Reset Link</p>
+          <p className="mt-1 text-xs font-semibold text-white">寄重設信</p>
         </>
       }
     >

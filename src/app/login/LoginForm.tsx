@@ -210,8 +210,8 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
     <div className="flex flex-col gap-4">
       <LoginConsentNote />
       <section className={panelCls}>
-        <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-white/40">
-          Primary Access
+        <p className="text-[11px] font-medium tracking-[0.08em] text-white/40">
+          快速登入
         </p>
         <button
           type="button"

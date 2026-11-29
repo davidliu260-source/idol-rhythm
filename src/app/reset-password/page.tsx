@@ -28,21 +28,21 @@ export default async function ResetPasswordPage() {
     <AuthPageLayout
       backHref="/me"
       backLabel="返回我的"
-      eyebrow="RECOVERY ACCESS"
+      eyebrow="IDOL · RHYTHM"
       title="設定新密碼"
       description={
         <>
           為 <span className="break-all font-mono text-white">{user.email}</span>{' '}
-          設定新密碼。更新後會保留目前 session，並帶你回到個人控制台。
+          設定新密碼。更新後會維持登入狀態，並帶你回到個人控制台。
         </>
       }
       icon={<KeyRound className="h-5 w-5" />}
       headerAside={
         <>
-          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-white/40">
-            Session
+          <p className="text-[10px] font-medium tracking-[0.08em] text-white/40">
+            目前狀態
           </p>
-          <p className="mt-1 text-xs font-semibold text-white">Temporary Access</p>
+          <p className="mt-1 text-xs font-semibold text-white">暫時登入</p>
         </>
       }
     >
