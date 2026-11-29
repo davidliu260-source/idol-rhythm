@@ -3,7 +3,8 @@ export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import { ArrowLeft, Database } from 'lucide-react'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
-import { getCurrentAdmin } from '@/lib/supabase/adminAuth'
+import { requireAdminPage } from '@/lib/supabase/requireAdminPage'
+import { formatAdminQueryError } from '@/lib/supabase/adminSafeError'
 import SourcesClient, { type SourceRow } from './SourcesClient'
 import CrawlerAlertList from '@/components/admin/CrawlerAlertList'
 import {
@@ -35,7 +36,7 @@ async function getSources(): Promise<{
     return {
       sources: [],
       alertViews: [],
-      error: `查詢資料來源失敗：${error.code ? `[${error.code}] ` : ''}${error.message}`,
+      error: formatAdminQueryError(error, '查詢資料來源失敗'),
     }
   }
 
@@ -78,10 +79,8 @@ async function getSources(): Promise<{
 }
 
 export default async function AdminSourcesPage() {
-  const [{ isAdmin }, { sources, alertViews, error }] = await Promise.all([
-    getCurrentAdmin(),
-    getSources(),
-  ])
+  const { isAdmin } = await requireAdminPage()
+  const { sources, alertViews, error } = await getSources()
 
   return (
     <div className="flex flex-col gap-0 pt-12 pb-6">
