@@ -1,13 +1,9 @@
 // 檢查 MUST3 追蹤全部 ICS：node scripts/check-must3-all-follows-ics.mjs
 // 全天活動的提醒以行事曆當地時區的 DTSTART（當天 00:00）為基準。
+// 有台北時區鐘點的活動，VALARM 的 -P1D／-P7D 是以開演時間往前算。
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { registerHooks } from 'node:module'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { buildIcs } from '../src/lib/ics/buildIcs.ts'
 import { isSameOriginRequest } from '../src/lib/ics/sameOriginRequest.ts'
 
 const hooks = registerHooks({
@@ -15,13 +11,13 @@ const hooks = registerHooks({
     return nextResolve(specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier) ? `${specifier}.ts` : specifier, context)
   },
 })
+const { buildIcs } = await import('../src/lib/ics/buildIcs.ts')
 const { alarmsFromSetting, buildFollowsFeedResponse, isFeedAlarm, parseFeedTokenParam } =
   await import('../src/lib/ics/followsFeed.ts')
 const { createSupabaseFeedStore } = await import('../src/lib/ics/supabaseFeedStore.ts')
 hooks.deregister()
 
 const root = new URL('../', import.meta.url)
-const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
 const read = (path) => readFileSync(new URL(path, root), 'utf8')
 
 async function check(name, run) {
@@ -46,6 +42,8 @@ const fixtures = [
     time: '18:00',
     venueName: 'Live House; Taipei',
     location: '台北市',
+    countryCode: 'TW',
+    country: '台灣',
   }),
   event('exhibit', { startDate: '2026-12-04', endDate: '2026-12-06', status: 'tentative' }),
   event('media', { source: { level: 'media', label: '音樂新聞' } }),
@@ -53,19 +51,20 @@ const fixtures = [
 const unfold = (ics) => ics.replace(/\r\n /g, '')
 const withoutStamp = (ics) => ics.replace(/^DTSTAMP:[^\r\n]+\r\n/gm, '')
 
-await check('單一偶像 ICS 與 merge-base 逐字相同（忽略 DTSTAMP）', async () => {
-  const temp = mkdtempSync(join(tmpdir(), 'must3-ics-'))
-  try {
-    const baseline = join(temp, 'buildIcs.ts')
-    const base = git('merge-base', 'origin/main', 'HEAD').trim()
-    writeFileSync(baseline, git('show', `${base}:src/lib/ics/buildIcs.ts`))
-    const { buildIcs: oldBuildIcs } = await import(pathToFileURL(baseline).href)
-    for (const events of [[], fixtures, ...fixtures.map((fixture) => [fixture])]) {
-      assert.equal(withoutStamp(buildIcs('星動偶像', events, origin)), withoutStamp(oldBuildIcs('星動偶像', events, origin)))
-    }
-  } finally {
-    rmSync(temp, { recursive: true, force: true })
-  }
+await check('UID 維持穩定；無時間事件仍為全天 DATE', () => {
+  const ics = buildIcs('星動偶像', fixtures, origin)
+  const unfolded = unfold(ics)
+  assert.match(unfolded, /UID:concert@idol-rhythm/)
+  assert.match(unfolded, /UID:exhibit@idol-rhythm/)
+  assert.match(unfolded, /UID:media@idol-rhythm/)
+  // concert 有 18:00，應為台北時間，不再是全天 DATE
+  assert.match(unfolded, /DTSTART;TZID=Asia\/Taipei:20261203T180000/)
+  assert.match(unfolded, /DTEND;TZID=Asia\/Taipei:20261203T200000/)
+  // exhibit、media 沒有時間，維持全天（結束日為翌日，含多日場）
+  assert.match(unfolded, /UID:exhibit@idol-rhythm[\s\S]*?DTSTART;VALUE=DATE:20261204/)
+  assert.match(unfolded, /UID:exhibit@idol-rhythm[\s\S]*?DTEND;VALUE=DATE:20261207/)
+  assert.match(unfolded, /UID:media@idol-rhythm[\s\S]*?DTSTART;VALUE=DATE:20261203/)
+  assert.match(unfolded, /UID:media@idol-rhythm[\s\S]*?DTEND;VALUE=DATE:20261204/)
 })
 
 await check('全天事件 VALARM 設定、位置、順序、去重、折行及 CRLF', () => {
@@ -89,7 +88,12 @@ await check('全天事件 VALARM 設定、位置、順序、去重、折行及 C
     const blocks = [...unfolded.matchAll(/BEGIN:VEVENT\r\n([\s\S]*?)END:VEVENT\r\n/g)]
     assert.equal(blocks.length, fixtures.length)
     for (const [, block] of blocks) {
-      assert.match(block, /DTSTART;VALUE=DATE:\d{8}/)
+      if (block.includes('UID:concert@')) {
+        assert.match(block, /DTSTART;TZID=Asia\/Taipei:20261203T180000/)
+        assert.match(block, /DTEND;TZID=Asia\/Taipei:20261203T200000/)
+      } else {
+        assert.match(block, /DTSTART;VALUE=DATE:\d{8}/)
+      }
       const alarms = [...block.matchAll(/BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:(-P[17]D)\r\nDESCRIPTION:([^\r\n]+)\r\nEND:VALARM\r\n/g)]
       assert.deepEqual(alarms.map(([, trigger]) => trigger), expected)
       for (const [, trigger, description] of alarms) {
