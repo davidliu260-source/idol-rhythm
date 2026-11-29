@@ -5,9 +5,9 @@ import { getPublicTrustLabel } from '@/lib/trustLevels'
 import { getEventOfficialNoticeUrl } from '@/lib/officialNotice'
 export const dynamic = 'force-dynamic'
 
-import { notFound } from 'next/navigation'
 import { ExternalLink, Sparkles, Ticket, Tv } from 'lucide-react'
 import type { Metadata } from 'next'
+import NotFoundScreen from '@/components/NotFoundScreen'
 import { buildEventMeta } from '@/lib/seo/metadata'
 import { getEventDetail, getEventTicketSalesForDetail } from './data'
 import { EventDetailReminderPicker, EventDetailShareBtn } from '@/components/EventDetailActions'
@@ -20,7 +20,7 @@ type EventPageProps = { params: Promise<{ id: string }> }
 export async function generateMetadata({ params }: EventPageProps): Promise<Metadata> {
   const { id } = await params
   const detail = await getEventDetail(id)
-  if (!detail) return { title: '活動' }
+  if (!detail) return { title: '找不到頁面', robots: { index: false, follow: false } }
 
   const metadata = buildEventMeta(detail.event)
   return detail.isDemoEvent ? { ...metadata, robots: { index: false } } : metadata
@@ -29,7 +29,9 @@ export async function generateMetadata({ params }: EventPageProps): Promise<Meta
 export default async function EventDetailPage({ params }: EventPageProps) {
   const { id } = await params
   const detail = await getEventDetail(id)
-  if (!detail) return notFound()
+  // Next.js 15 呼叫 notFound 時，第一口 HTML 會是空的錯誤殼，要等 JS 才畫出 404。
+  // 改為直接輸出與全站相同的「找不到頁面」畫面，讓無 JS 也能看到。
+  if (!detail) return <NotFoundScreen />
   const { event, isDemoEvent } = detail
   const ticketSales = await getEventTicketSalesForDetail(event.id, isDemoEvent)
   // MUST #10：YG／SMTOWN 公告只留事實；即使資料列還有正文或摘要，也不顯示摘要區塊。

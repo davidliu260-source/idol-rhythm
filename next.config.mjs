@@ -16,7 +16,10 @@ const nextConfig = {
     '/**/{opengraph,twitter}-image': ['./assets/fonts/NotoSansTC-Bold-subset.otf'],
   },
   async redirects() {
-    return [{ source: '/favorites', destination: '/atlas', permanent: false }]
+    return [
+      { source: '/favorites', destination: '/atlas', permanent: false },
+      { source: '/calendar', destination: '/schedule', permanent: true },
+    ]
   },
   images: {
     remotePatterns: [
