@@ -8,7 +8,8 @@ import {
   Clock, FilePlus, FileEdit, CheckCircle2,
 } from 'lucide-react'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
-import { getCurrentAdmin } from '@/lib/supabase/adminAuth'
+import { requireAdminPage } from '@/lib/supabase/requireAdminPage'
+import { formatAdminQueryError } from '@/lib/supabase/adminSafeError'
 import type { TrustLevel } from '@/lib/types'
 import EventsClient from './EventsClient'
 import BackfillTranslation from './BackfillTranslation'
@@ -53,7 +54,7 @@ async function getAdminEvents(): Promise<{ events: AdminEvent[]; error: string |
   if (error) {
     return {
       events: [],
-      error: `查詢活動失敗：${error.code ? `[${error.code}] ` : ''}${error.message}`,
+      error: formatAdminQueryError(error, '查詢活動失敗'),
     }
   }
 
@@ -80,10 +81,8 @@ async function getAdminEvents(): Promise<{ events: AdminEvent[]; error: string |
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function AdminEventsPage() {
-  const [{ isAdmin }, { events, error }] = await Promise.all([
-    getCurrentAdmin(),
-    getAdminEvents(),
-  ])
+  const { isAdmin } = await requireAdminPage()
+  const { events, error } = await getAdminEvents()
 
   const now = new Date()
   const draftCount = events.filter((e) => !e.isPublished).length
