@@ -75,6 +75,20 @@ test('後台登入頁有 Google 登入，回到 /admin，走同一個 callback �
   assert.match(read('src/lib/supabase/adminAuth.ts'), /from\('admin_users'\)[\s\S]+is_active', true/)
 })
 
+test('後台登入頁：已登入但不是管理員時顯示中文說明與登出', () => {
+  const page = read('src/app/admin/login/page.tsx')
+  assert.match(page, /const \{ user, isAdmin, diag \} = await getCurrentAdmin\(\)/)
+  assert.match(page, /signedInNotAdmin = !!user && !isAdmin/)
+  assert.match(page, /這個帳號沒有後台權限，請改用管理員帳號登入。/)
+  assert.doesNotMatch(page, /requireAdminPage/)
+  const btn = read('src/app/admin/login/AdminSignOutButton.tsx')
+  assert.match(btn, /auth\.signOut\(\{ scope: 'local' \}\)/)
+  assert.match(read('src/app/admin/login/LoginForm.tsx'), /window\.location\.assign\('\/admin'\)/)
+  assert.match(btn, /window\.location\.href = '\/admin\/login'/)
+  // 守門仍把非管理員送到 /admin/login
+  assert.match(read('src/lib/supabase/requireAdminPage.ts'), /redirect\('\/admin\/login'\)/)
+})
+
 test('callback 用 safeNextPath、失敗走中文錯誤頁', () => {
   const cb = read('src/app/auth/callback/route.ts')
   assert.match(cb, /safeNextPath\(url\.searchParams\.get\('next'\)\)/)

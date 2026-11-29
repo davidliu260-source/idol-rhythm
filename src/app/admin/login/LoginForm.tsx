@@ -1,12 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { getBrowserSupabaseClient } from '@/lib/supabase/browserClient'
 
 export default function LoginForm() {
-  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -64,11 +62,10 @@ export default function LoginForm() {
       return
     }
 
-    // Auth succeeded — navigate to /admin.
-    // The Server Component will call getCurrentAdmin() to verify admin_users.
-    // A non-admin Auth user will see the guard notice, not the dashboard.
-    router.push('/admin')
-    router.refresh()
+    // 登入成功 → 整頁載入 /admin，由後台守門（getCurrentAdmin）判斷是不是管理員。
+    // 不是管理員會被送回這一頁並看到「沒有後台權限」說明。用整頁載入而不是
+    // router.push，避免被轉回同一頁時按鈕卡在「登入中…」。
+    window.location.assign('/admin')
   }
 
   return (
