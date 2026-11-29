@@ -96,6 +96,15 @@ export function eventPlace(event: Pick<Event, 'city' | 'venueName' | 'location'>
   return event.city?.trim() || event.venueName?.trim() || event.location?.trim() || undefined
 }
 
+/** 瀏覽器與分享標題用：活動名稱已含偶像名時不再加一次。 */
+export function eventTitleWithIdol(title: string, idolName: string): string {
+  const heading = title.trim()
+  const name = idolName.trim()
+  if (!heading) return name
+  if (!name) return heading
+  return heading.toLocaleLowerCase().includes(name.toLocaleLowerCase()) ? heading : `${heading}｜${name}`
+}
+
 export function buildEventMeta(event: Pick<Event, 'id' | 'idolName' | 'title' | 'date' | 'city' | 'venueName' | 'location' | 'displaySummaryZh' | 'description'> & Partial<Pick<Event, 'officialNoticeUrl' | 'source'>>) {
   const details = [event.idolName, eventDateLabel(event.date), eventPlace(event)].filter(Boolean).join('・')
   // MUST #10：YG／SMTOWN 公告只留事實，SEO 描述不帶正文或摘要。
@@ -104,7 +113,7 @@ export function buildEventMeta(event: Pick<Event, 'id' | 'idolName' | 'title' | 
   const description = summary
     ? descriptionWithNotice(`${details}。${summary}`)
     : descriptionWithNotice(details, '活動資訊')
-  return pageMetadata(path, `${event.title}｜${event.idolName}`, description, path)
+  return pageMetadata(path, eventTitleWithIdol(event.title, event.idolName), description, path)
 }
 
 export function buildCityMeta(city: string, count: number) {
