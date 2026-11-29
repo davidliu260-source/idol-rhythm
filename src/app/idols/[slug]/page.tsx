@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
+import NotFoundScreen from '@/components/NotFoundScreen'
 import { cache } from 'react'
-import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import {
   ArrowLeft,
@@ -42,13 +42,16 @@ type IdolPageProps = { params: Promise<{ slug: string }> }
 export async function generateMetadata({ params }: IdolPageProps): Promise<Metadata> {
   const { slug } = await params
   const detail = await loadIdolDetail(slug)
-  return detail ? buildIdolMeta(detail.idol, detail.upcoming.length) : { title: '偶像' }
+  if (!detail) return { title: '找不到頁面', robots: { index: false, follow: false } }
+  return buildIdolMeta(detail.idol, detail.upcoming.length)
 }
 
 export default async function IdolDetailPage({ params }: IdolPageProps) {
   const { slug } = await params
   const detail = await loadIdolDetail(slug)
-  if (!detail) return notFound()
+  // Next.js 15 呼叫 notFound 時，第一口 HTML 會是空的錯誤殼，要等 JS 才畫出 404。
+  // 改為直接輸出與全站相同的「找不到頁面」畫面，讓無 JS 也能看到。
+  if (!detail) return <NotFoundScreen />
   const { idol, upcoming } = detail
 
   const typeLabel =
