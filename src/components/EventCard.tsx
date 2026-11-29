@@ -76,7 +76,7 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
               <span className="text-xs font-semibold text-primary truncate max-w-[72px]">
                 {event.idolName}
               </span>
-              <EventTypeBadge type={event.type} subType={event.subType} />
+              <EventTypeBadge type={event.type} subType={event.subType} variant="public" />
             </div>
             <p className="text-sm font-semibold text-text-base leading-snug line-clamp-1">
               {event.title}
@@ -150,7 +150,7 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
             <span className="text-xs font-semibold text-primary">{event.idolName}</span>
-            <EventTypeBadge type={event.type} subType={event.subType} />
+            <EventTypeBadge type={event.type} subType={event.subType} variant="public" />
           </div>
           <h3 className="text-base font-semibold text-text-base leading-snug line-clamp-2">
             {event.title}

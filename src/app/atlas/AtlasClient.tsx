@@ -26,9 +26,8 @@ import { useAppState } from '@/lib/appState'
 import { STAMP_COPY, countStamps, formatStampCount, isStampEligible } from '@/lib/eventStamps'
 import { useEventStamps, type EventStampsController } from '@/lib/useEventStamps'
 import { getEventDateLabel } from '@/lib/eventDisplay'
+import { getEventCategoryLabel } from '@/lib/eventCategory'
 import {
-  EVENT_SUBTYPE_LABELS,
-  EVENT_TYPE_LABELS,
   SOURCE_CONFIG,
   type Event,
 } from '@/lib/mockEvents'
@@ -473,9 +472,7 @@ function FavoriteShelfCard({
   const { favorites } = useAppState()
   const isFavorited = favorites.has(event.id)
   const dateLabel = getEventDateLabel(event)
-  const typeLabel = event.subType
-    ? EVENT_SUBTYPE_LABELS[event.subType]
-    : EVENT_TYPE_LABELS[event.type]
+  const typeLabel = getEventCategoryLabel(event)
   const sourceConfig = SOURCE_CONFIG[event.source.level]
   const locationLabel = getEventLocationLabel(event)
   const showStamp = stamps.mode === 'cloud' && stamps.status === 'ready' && isStampEligible(event)

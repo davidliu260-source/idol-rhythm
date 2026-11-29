@@ -50,7 +50,7 @@ function ScheduleEventRow({ event }: { event: Event }) {
     <li className="flex items-start gap-1 rounded-2xl border border-white/10 bg-white/[0.04] pr-1.5 transition-colors hover:bg-white/[0.07]">
       <Link href={`/events/${event.id}`} className="min-h-11 min-w-0 flex-1 self-stretch rounded-2xl px-2.5 py-2.5">
         <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <EventTypeBadge type={event.type} subType={event.subType} />
+          <EventTypeBadge type={event.type} subType={event.subType} variant="public" />
           <SourceBadge source={event.source.level} />
           <TicketSaleBadge startsAt={event.ticketSaleStartsAt} />
         </div>
