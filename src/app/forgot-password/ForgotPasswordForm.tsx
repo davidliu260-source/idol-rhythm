@@ -7,7 +7,7 @@ import { getBrowserSupabaseClient } from '@/lib/supabase/browserClient'
 const inputCls =
   'w-full rounded-[20px] border border-white/10 bg-black/10 px-4 py-3.5 text-sm text-white placeholder:text-white/28 focus:border-[#ff6cb7]/40 focus:outline-none transition-colors'
 
-export default function ForgotPasswordForm() {
+export default function ForgotPasswordForm({ notice = null }: { notice?: string | null }) {
   const [email, setEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [sent, setSent] = useState(false)
@@ -40,7 +40,12 @@ export default function ForgotPasswordForm() {
     })
 
     if (resetError) {
-      setError(resetError.message)
+      // 內建寄信服務有每小時寄送上限；把常見的英文錯誤換成中文
+      setError(
+        /rate limit|too many|security purposes/i.test(resetError.message)
+          ? '寄信次數太多，請過一段時間（最多約 1 小時）再試；也可以先用 Google 登入。'
+          : resetError.message,
+      )
       setSubmitting(false)
       return
     }
@@ -87,6 +92,12 @@ export default function ForgotPasswordForm() {
       </p>
 
       <div className="mt-4 flex flex-col gap-3">
+      {notice && !error && (
+        <p className="rounded-[16px] border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs leading-6 text-amber-100">
+          {notice}
+        </p>
+      )}
+
       <label className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-white/62">Email</span>
         <input

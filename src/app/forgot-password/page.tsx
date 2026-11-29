@@ -18,7 +18,15 @@ import ForgotPasswordForm from './ForgotPasswordForm'
  * Logged-in users can still access this page — useful if they want to send
  * themselves a reset link from a different device.
  */
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>
+}) {
+  // /reset-password 沒登入狀態時會帶 ?error= 回來；只顯示固定的中文說明，不顯示網址上的原文
+  const { error } = await searchParams
+  const notice = error ? '剛才的重設連結已過期或無效，請在下面重新申請一封。' : null
+
   return (
     <AuthPageLayout
       backHref="/login"
@@ -36,7 +44,7 @@ export default function ForgotPasswordPage() {
         </>
       }
     >
-      <ForgotPasswordForm />
+      <ForgotPasswordForm notice={notice} />
     </AuthPageLayout>
   )
 }
