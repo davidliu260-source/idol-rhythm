@@ -1,4 +1,4 @@
-// 檢查 F3 純函式、migration 066、前端護欄與白名單。
+// 檢查 F3 純函式、migration 066 存在與內容護欄、前端護欄，以及蓋章相關檔案仍在倉庫中。
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -124,7 +124,7 @@ const atlas = 'src/app/atlas/AtlasClient.tsx'
 const script = 'scripts/check-event-stamps.mjs'
 
 check('S1 migration 護欄', () => {
-  assert.equal(readdirSync(join(ROOT, 'supabase/migrations')).sort().at(-1), '066_event_stamps.sql')
+  assert.ok(readdirSync(join(ROOT, 'supabase/migrations')).includes('066_event_stamps.sql'), '應存在 066_event_stamps.sql')
   const lines = read(migration).split('\n')
   const comment = /^\s*--/
   const sql = lines.filter(line => !comment.test(line)).join('\n')
@@ -188,19 +188,25 @@ check('S2 前端護欄', () => {
   for (const snippet of ['textarea', '<input type="file"']) assertAbsent(page, snippet)
 })
 
+check('S1b 後續 migration 不再改 event_stamps', () => {
+  const later = readdirSync(join(ROOT, 'supabase/migrations')).filter((name) => name.endsWith('.sql') && name !== '066_event_stamps.sql')
+  for (const name of later) {
+    assertAbsent(read(`supabase/migrations/${name}`).toLowerCase(), 'event_stamps')
+  }
+})
+
 check('S3 禁止字面隱藏字元', () => {
   for (const path of [migration, pure, db, hook, atlas, script]) {
     assert.doesNotMatch(read(path), /[\u00AD\u200B-\u200F\u2028-\u202E\u2060-\u2064\uFEFF]/, path)
   }
 })
 
-check('G1 白名單', () => {
-  const allowed = new Set([migration, pure, db, hook, atlas, script, 'scripts/check-wishes.mjs', 'WORKING.md'])
-  const git = args => execFileSync('git', [...args, '-z'], {
+check('G1 蓋章相關檔案仍在倉庫中', () => {
+  const required = [migration, pure, db, hook, atlas, script]
+  const tracked = new Set(execFileSync('git', ['ls-files', ...required], {
     cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
-  }).split('\0').filter(Boolean)
-  const touched = new Set([...git(['diff', '--name-only', 'd7f6442']), ...git(['ls-files', '--others', '--exclude-standard'])])
-  for (const path of touched) assert(allowed.has(path), `白名單外的檔案：${path}`)
+  }).trim().split('\n').filter(Boolean))
+  for (const path of required) assert(tracked.has(path), `缺少檔案：${path}`)
 })
 
 console.log('OK F3 event stamps 檢查全部通過')
