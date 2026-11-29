@@ -3,7 +3,8 @@ export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import { ArrowLeft, Users, UserPlus } from 'lucide-react'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
-import { getCurrentAdmin } from '@/lib/supabase/adminAuth'
+import { requireAdminPage } from '@/lib/supabase/requireAdminPage'
+import { formatAdminQueryError } from '@/lib/supabase/adminSafeError'
 import IdolsClient, { type AdminIdol } from './IdolsClient'
 
 // ── Data fetcher ──────────────────────────────────────────────────────────────
@@ -25,7 +26,7 @@ async function getAdminIdols(): Promise<{ idols: AdminIdol[]; error: string | nu
   if (error) {
     return {
       idols: [],
-      error: `查詢偶像失敗：${error.code ? `[${error.code}] ` : ''}${error.message}`,
+      error: formatAdminQueryError(error, '查詢偶像失敗'),
     }
   }
 
@@ -50,10 +51,8 @@ async function getAdminIdols(): Promise<{ idols: AdminIdol[]; error: string | nu
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function AdminIdolsPage() {
-  const [{ isAdmin }, { idols, error }] = await Promise.all([
-    getCurrentAdmin(),
-    getAdminIdols(),
-  ])
+  const { isAdmin } = await requireAdminPage()
+  const { idols, error } = await getAdminIdols()
 
   const activeCount   = idols.filter((i) => i.is_active).length
   const inactiveCount = idols.filter((i) => !i.is_active).length
