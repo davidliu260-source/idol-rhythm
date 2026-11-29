@@ -1,16 +1,42 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { getBrowserSupabaseClient } from '@/lib/supabase/browserClient'
 
 export default function LoginForm() {
-  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [oauthLoading, setOauthLoading] = useState(false)
+
+  // 使用 Google 登入：跟前台 /login 同一個做法、同一個 /auth/callback，
+  // 登入後回到 /admin；是不是管理員仍由 /admin 的 getCurrentAdmin() 判斷。
+  async function handleGoogleSignIn() {
+    setError(null)
+    setOauthLoading(true)
+
+    const supabase = getBrowserSupabaseClient()
+    if (!supabase) {
+      setError('Supabase 連線未設定，請確認環境變數。')
+      setOauthLoading(false)
+      return
+    }
+
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/admin')}`,
+      },
+    })
+
+    if (oauthError) {
+      setError('Google 登入沒有完成，請再試一次。')
+      setOauthLoading(false)
+    }
+    // 成功時瀏覽器會直接跳去 Google，不需要在這裡做事
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -36,15 +62,31 @@ export default function LoginForm() {
       return
     }
 
-    // Auth succeeded — navigate to /admin.
-    // The Server Component will call getCurrentAdmin() to verify admin_users.
-    // A non-admin Auth user will see the guard notice, not the dashboard.
-    router.push('/admin')
-    router.refresh()
+    // 登入成功 → 整頁載入 /admin，由後台守門（getCurrentAdmin）判斷是不是管理員。
+    // 不是管理員會被送回這一頁並看到「沒有後台權限」說明。用整頁載入而不是
+    // router.push，避免被轉回同一頁時按鈕卡在「登入中…」。
+    window.location.assign('/admin')
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {/* Google 登入 */}
+      <button
+        type="button"
+        onClick={handleGoogleSignIn}
+        disabled={oauthLoading || loading}
+        className="flex items-center justify-center gap-2 rounded-xl border border-card-border bg-bg px-4 py-3 text-sm font-semibold text-text-base disabled:opacity-60 transition-opacity"
+      >
+        {oauthLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+        {oauthLoading ? '前往 Google…' : '使用 Google 登入'}
+      </button>
+
+      <div className="flex items-center gap-3 text-[11px] text-muted/60">
+        <span className="h-px flex-1 bg-card-border" />
+        或用電子郵件與密碼
+        <span className="h-px flex-1 bg-card-border" />
+      </div>
+
       {/* Email */}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="email" className="text-xs font-medium text-muted">
@@ -89,7 +131,7 @@ export default function LoginForm() {
       {/* Submit */}
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || oauthLoading}
         className="mt-1 flex items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60 transition-opacity"
       >
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}

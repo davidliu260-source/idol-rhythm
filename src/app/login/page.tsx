@@ -7,6 +7,7 @@ import { Mail, ShieldCheck } from 'lucide-react'
 import AuthPageLayout from '@/components/AuthPageLayout'
 import { getCurrentUser } from '@/lib/supabase/auth'
 import LoginForm from './LoginForm'
+import { safeNextPath } from '@/lib/safeNextPath'
 
 export default async function LoginPage({
   searchParams,
@@ -86,7 +87,7 @@ export default async function LoginPage({
       {error ? (
         <div className="mb-4 rounded-[22px] border border-red-400/25 bg-red-500/10 px-4 py-3">
           <p className="text-xs leading-6 text-red-200">
-            登入失敗：{error}
+            登入沒有完成，請再試一次（也可以改用 Google 登入）。
           </p>
         </div>
       ) : null}
@@ -97,13 +98,9 @@ export default async function LoginPage({
 }
 
 /**
- * Only accept internal relative paths for `next`.
- * Rejects external URLs (https://evil.com) and protocol-relative URLs (//evil.com).
- * Mirrors the sanitization in /auth/callback/route.ts so both layers agree.
+ * Only accept internal relative paths for `next`（共用 safeNextPath，與
+ * /auth/callback、/auth/confirm 同一套規則，擋掉 //evil.com、/\\evil.com 等）。
  */
 function sanitizeNextPath(raw: string | undefined): string {
-  if (!raw) return '/me'
-  if (!raw.startsWith('/')) return '/me'
-  if (raw.startsWith('//')) return '/me'
-  return raw
+  return safeNextPath(raw, '/me')
 }
