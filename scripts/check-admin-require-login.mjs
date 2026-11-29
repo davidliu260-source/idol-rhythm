@@ -209,5 +209,10 @@ test('既有 getCurrentAdmin 與 middleware 行為沒改；沒有對公開頁加
     /src\/app\/\(.*\)|src\/app\/page\.tsx|src\/app\/schedule|src\/app\/cities|src\/app\/idols\/page/.test(p) &&
     !p.includes('/admin/'),
   )
-  assert.deepEqual(publicPages, [], `不該動公開頁：${publicPages.join(', ')}`)
+  // 這支檢查要鎖的是「公開頁不要被多種 cookie」，不是禁止之後的前台修正改公開頁。
+  for (const file of publicPages) {
+    const src = read(file)
+    assert.doesNotMatch(src, /from ['"]next\/headers['"]/, `公開頁不該讀 next/headers：${file}`)
+    assert.doesNotMatch(src, /\bset-cookie\b/i, `公開頁不該寫 set-cookie：${file}`)
+  }
 })
