@@ -108,3 +108,8 @@ export function getEventCategory(
   if (event?.type === 'concert' || subType === 'award') return 'concert'
   return 'other'
 }
+export function getEventCategoryLabel(
+  event: { type?: string | null; subType?: string | null } | null | undefined,
+): string {
+  return EVENT_CATEGORIES[getEventCategory(event)].label
+}
