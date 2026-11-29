@@ -82,8 +82,8 @@ export default function ForgotPasswordForm() {
       onSubmit={handleSubmit}
       className="rounded-[24px] border border-white/8 bg-white/[0.035] p-4"
     >
-      <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-white/40">
-        Reset Request
+      <p className="text-[11px] font-medium tracking-[0.08em] text-white/40">
+        申請重設
       </p>
 
       <div className="mt-4 flex flex-col gap-3">

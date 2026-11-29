@@ -29,8 +29,8 @@ export default async function LoginPage({
         icon={<ShieldCheck className="h-5 w-5" />}
         headerAside={
           <>
-            <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-emerald-200/60">
-              Session
+            <p className="text-[10px] font-medium tracking-[0.08em] text-emerald-200/60">
+              目前狀態
             </p>
             <p className="mt-1 text-xs font-semibold text-emerald-200">已登入</p>
           </>
@@ -76,10 +76,10 @@ export default async function LoginPage({
       icon={<Mail className="h-5 w-5" />}
       headerAside={
         <>
-          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-white/40">
-            Entry
+          <p className="text-[10px] font-medium tracking-[0.08em] text-white/40">
+            會員
           </p>
-          <p className="mt-1 text-xs font-semibold text-white">Login / Signup</p>
+          <p className="mt-1 text-xs font-semibold text-white">登入／註冊</p>
         </>
       }
     >
