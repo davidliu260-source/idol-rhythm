@@ -3,15 +3,14 @@ export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import { LayoutDashboard, Users, CalendarCheck, Clock, FileSearch, ChevronRight, Lock, ShieldCheck, Inbox, Database } from 'lucide-react'
 import { getAdminStats } from '@/lib/supabase/adminStats'
-import { getCurrentAdmin } from '@/lib/supabase/adminAuth'
+import { requireAdminPage } from '@/lib/supabase/requireAdminPage'
 import CrawlerAlertsBanner from '@/components/admin/CrawlerAlertsBanner'
 import SentryTestErrorButton from '@/components/admin/SentryTestErrorButton'
 
 export default async function AdminPage() {
-  const [{ isAdmin, user, diag }, stats] = await Promise.all([
-    getCurrentAdmin(),
-    getAdminStats(),
-  ])
+  // 先確認是管理員，才去讀統計，避免未登入時也把數字算出來。
+  const { isAdmin, user, diag } = await requireAdminPage()
+  const stats = await getAdminStats()
 
   const hasData = stats.activeIdols !== null || stats.publishedEvents !== null
 
@@ -52,7 +51,8 @@ export default async function AdminPage() {
             </div>
           </div>
 
-          {/* Dev diagnostics — remove or hide once auth is confirmed working */}
+          {/* 正式站不顯示診斷，避免洩漏連線與帳號狀態 */}
+          {process.env.NODE_ENV !== 'production' && (
           <div className="rounded-xl bg-card border border-card-border px-3 py-3 flex flex-col gap-1.5">
             <p className="text-[10px] font-semibold text-muted uppercase tracking-wide">Auth 診斷（開發用）</p>
             <DiagRow label="Supabase 連線" ok={diag.supabaseReady} value={diag.supabaseReady ? 'env OK' : 'env missing'} />
@@ -75,6 +75,7 @@ export default async function AdminPage() {
               }
             />
           </div>
+          )}
         </div>
       )}
 
