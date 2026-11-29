@@ -149,8 +149,10 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   const syd1Allowed = ':(exclude)vercel.json'
   // 編輯活動後立刻刷新公開頁：只放行批量發布／下架 route（單筆 actions 不在受保護路徑內）
   const revalidateAllowed = ':(exclude)src/app/api/admin/events/bulk-publish/route.ts'
-  execFileSync('git', ['diff', '--quiet', base, '--', ...protectedPaths, ...must3Allowed, b2v2Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed], { cwd })
-  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...protectedPaths, ...must3Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed], { cwd, encoding: 'utf8' })
+  // 後台「送測試錯誤」：只放行這個管理員專用 route
+  const testErrorAllowed = ':(exclude)src/app/api/admin/sentry-test/route.ts'
+  execFileSync('git', ['diff', '--quiet', base, '--', ...protectedPaths, ...must3Allowed, b2v2Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd })
+  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...protectedPaths, ...must3Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' })
   assert.equal(untracked, '', '受保護路徑出現未追蹤檔案')
   for (const file of readdirSync(new URL('supabase/migrations/', root), { withFileTypes: true })) {
     const number = file.name.match(/^\d+/)?.[0]
