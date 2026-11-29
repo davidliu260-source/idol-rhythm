@@ -137,7 +137,7 @@ check('爬蟲、ICS、API、提醒排程、Supabase 與 Vercel 路徑維持分�
     // T35 只放行 migration 073 與林口→桃園
     ':(exclude)supabase/migrations/073_t35_ticket_sales_country_time_status.sql', ':(exclude)src/lib/crawlers/taiwanEventCleanup.ts',
     // Must #12：公開 ICS 快取標頭、ICS 往前讀 31 天（日期下限）（私人／token ICS 不放行）
-    ':(exclude)src/app/api/ics/idols', ':(exclude)src/lib/ics/publicIcsCache.ts', ':(exclude)src/lib/ics/feedLookback.ts', ':(exclude)src/lib/ics/supabaseFeedStore.ts',
+    ':(exclude)src/app/api/ics/idols', ':(exclude)src/lib/ics/publicIcsCache.ts', ':(exclude)src/lib/ics/feedLookback.ts', ':(exclude)src/lib/ics/supabaseFeedStore.ts', ':(exclude)src/lib/ics/buildIcs.ts',
     // MUST #10（爬蟲故障提醒）只放行：健康模組、狀態寫入、各 fetcher 傳入本輪筆數，以及後台「已看過／已解決」route
     ':(exclude)src/lib/crawlers/crawlerSource.ts', ':(exclude)src/lib/crawlers/crawlerSourceAlerts.ts', ':(exclude)src/lib/crawlers/runBlackpinkFetcher.ts', ':(exclude)src/lib/crawlers/runGenericWebpageFetcher.ts', ':(exclude)src/lib/crawlers/runKpopofficialConcertsFetcher.ts', ':(exclude)src/lib/crawlers/runSmtownNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runVenueCalendarFetcher.ts', ':(exclude)src/lib/crawlers/runWakeoneNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runYgArtistScheduleFetcher.ts', ':(exclude)src/lib/crawlers/runYgNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runYoutubeOfficialChannelFetcher.ts', ':(exclude)src/lib/crawlers/userAgent.ts', ':(exclude)src/lib/crawlers/genericWebpage.ts', ':(exclude)src/app/api/admin/crawler-alerts/route.ts',
     // 編輯活動後立刻刷新公開頁：只放行批量發布／下架 route
@@ -145,6 +145,7 @@ check('爬蟲、ICS、API、提醒排程、Supabase 與 Vercel 路徑維持分�
     // 後台「送測試錯誤」：只放行這個管理員專用 route
     ':(exclude)src/app/api/admin/sentry-test/route.ts']
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
+    // ICS 台北時間：只放行組檔 buildIcs.ts（公開與私人訂閱共用），不是放寬整個 ics 目錄。
   assert.equal(git('diff', '--name-only', base, '--', ...protectedPaths), '')
   assert.equal(git('ls-files', '--others', '--', ...protectedPaths), '')
 })

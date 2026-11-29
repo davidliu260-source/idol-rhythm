@@ -1,4 +1,6 @@
 import type { Event } from '@/lib/types'
+import { formatIcsLocation } from '../eventLocation'
+import { regionByCode, regionByCountryName } from '../regions'
 
 function escapeText(value: string): string {
   return value
@@ -28,10 +30,102 @@ function foldLine(line: string): string {
   return chunks.join('\r\n')
 }
 
-function addDays(date: string, days: number): string {
+function compactDate(date: string): string {
+  return date.replace(/-/g, '')
+}
+
+function addCalendarDays(date: string, days: number): string {
   const parsed = new Date(`${date}T00:00:00Z`)
   parsed.setUTCDate(parsed.getUTCDate() + days)
-  return parsed.toISOString().slice(0, 10).replace(/-/g, '')
+  return parsed.toISOString().slice(0, 10)
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+export const ICS_TIME_ZONE = 'Asia/Taipei'
+export const ICS_TIMED_EVENT_HOURS = 2
+
+const TAIPEI_VTIMEZONE = [
+  'BEGIN:VTIMEZONE',
+  `TZID:${ICS_TIME_ZONE}`,
+  'BEGIN:STANDARD',
+  'TZOFFSETFROM:+0800',
+  'TZOFFSETTO:+0800',
+  'TZNAME:CST',
+  'DTSTART:19700101T000000',
+  'END:STANDARD',
+  'END:VTIMEZONE',
+] as const
+
+export type IcsClock = { hour: number; minute: number; second: number }
+
+/** 接受 HH:mm、H:mm 或 HH:mm:ss。無效或空白回 null，該場改當全天。 */
+export function parseIcsClock(time?: string | null): IcsClock | null {
+  const raw = time?.trim()
+  if (!raw) return null
+  const match = raw.match(/^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/)
+  if (!match) return null
+  return { hour: Number(match[1]), minute: Number(match[2]), second: Number(match[3] ?? 0) }
+}
+
+/** 事件時間欄是場地當地鐘點。只有 UTC+8 且無夏令時間的地區，才標成台北時區。 */
+const TAIPEI_ZONE_COUNTRY_CODES = new Set(['TW', 'HK', 'SG', 'MY'])
+
+export function usesTaipeiTimeZone(event: { countryCode?: string | null; country?: string | null }): boolean {
+  const region = regionByCode(event.countryCode) ?? regionByCountryName(event.country)
+  return region !== null && TAIPEI_ZONE_COUNTRY_CODES.has(region.code)
+}
+
+function formatDateTime(date: string, clock: IcsClock): string {
+  return `${compactDate(date)}T${pad2(clock.hour)}${pad2(clock.minute)}${pad2(clock.second)}`
+}
+
+function addHours(date: string, clock: IcsClock, hours: number): { date: string; clock: IcsClock } {
+  let hour = clock.hour + hours
+  let dayOffset = 0
+  while (hour >= 24) {
+    hour -= 24
+    dayOffset += 1
+  }
+  while (hour < 0) {
+    hour += 24
+    dayOffset -= 1
+  }
+  return {
+    date: dayOffset === 0 ? date : addCalendarDays(date, dayOffset),
+    clock: { hour, minute: clock.minute, second: clock.second },
+  }
+}
+
+function eventStartDate(event: Event): string {
+  return event.startDate ?? event.date
+}
+
+function eventEndDate(event: Event, start: string): string {
+  return event.endDate && event.endDate < start ? start : event.endDate ?? start
+}
+
+function startAndEndLines(event: Event): string[] {
+  const start = eventStartDate(event)
+  const endDate = eventEndDate(event, start)
+  const clock = parseIcsClock(event.time)
+  if (!clock || !usesTaipeiTimeZone(event)) {
+    return [
+      `DTSTART;VALUE=DATE:${compactDate(start)}`,
+      `DTEND;VALUE=DATE:${compactDate(addCalendarDays(endDate, 1))}`,
+    ]
+  }
+  const startStamp = formatDateTime(start, clock)
+  const timedEnd = addHours(start, clock, ICS_TIMED_EVENT_HOURS)
+  const endStamp = endDate > start
+    ? formatDateTime(addCalendarDays(endDate, 1), { hour: 0, minute: 0, second: 0 })
+    : formatDateTime(timedEnd.date, timedEnd.clock)
+  return [
+    `DTSTART;TZID=${ICS_TIME_ZONE}:${startStamp}`,
+    `DTEND;TZID=${ICS_TIME_ZONE}:${endStamp}`,
+  ]
 }
 
 const calendarAlarms = [
@@ -56,15 +150,18 @@ export function buildIcs(
     `X-WR-CALNAME:${escapeText(options?.calendarName ?? `${idolName} 行程｜星動時刻`)}`,
   ]
 
+  if (events.some((event) => parseIcsClock(event.time) && usesTaipeiTimeZone(event))) {
+    lines.push(...TAIPEI_VTIMEZONE)
+  }
+
   for (const event of events) {
-    const start = event.startDate ?? event.date
-    const endDate = event.endDate && event.endDate < start ? start : event.endDate ?? start
-    const end = addDays(endDate, 1)
-    const location = [event.venueName, event.location, event.city]
-      .filter((part): part is string => Boolean(part?.trim()))
-      .join(' / ')
+    const location = formatIcsLocation(event)
     const description = [
-      event.time ? `時間（當地時間）：${event.time}` : undefined,
+      event.time
+        ? (parseIcsClock(event.time) && usesTaipeiTimeZone(event)
+          ? `時間（台北時間）：${event.time}`
+          : `時間（當地時間）：${event.time}`)
+        : undefined,
       location ? `地點：${location}` : undefined,
       `來源等級：${event.source.level === 'official' ? '官方' : '媒體'}`,
       `來源名稱：${event.source.label}`,
@@ -77,8 +174,7 @@ export function buildIcs(
       'BEGIN:VEVENT',
       `UID:${event.id}@idol-rhythm`,
       `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${start.replace(/-/g, '')}`,
-      `DTEND;VALUE=DATE:${end}`,
+      ...startAndEndLines(event),
       `SUMMARY:${escapeText(event.title)}`,
       ...(location ? [`LOCATION:${escapeText(location)}`] : []),
       `DESCRIPTION:${escapeText(description)}`,
