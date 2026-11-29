@@ -33,9 +33,16 @@ export function groupScheduleEvents<T extends ScheduleEvent>(events: readonly T[
     else idols.set(event.idolId, [event])
   }
 
-  return Array.from(days, ([date, idols]) => ({
-    date,
-    groups: Array.from(idols, ([idolId, events]) => ({ idolId, events: sortByTime(events) })),
-    count: Array.from(idols.values()).reduce((total, events) => total + events.length, 0),
-  })).sort((a, b) => a.date.localeCompare(b.date))
+  return Array.from(days, ([date, idols]) => {
+    const groups = Array.from(idols, ([idolId, events]) => ({ idolId, events: sortByTime(events) })).sort((a, b) => {
+      const at = a.events[0].time?.trim() || ''
+      const bt = b.events[0].time?.trim() || ''
+      return Number(!at) - Number(!bt) || at.localeCompare(bt)
+    })
+    return {
+      date,
+      groups,
+      count: groups.reduce((total, group) => total + group.events.length, 0),
+    }
+  }).sort((a, b) => a.date.localeCompare(b.date))
 }

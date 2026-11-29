@@ -31,7 +31,7 @@ test('F1 判定表', () => {
   for (const [e,expected] of [[endedY,[false,false,true]],[todayA,[true,false,false]],[todaySpan,[true,false,false]],[run,[false,true,false]],[endsToday,[false,true,false]],[endedSpan,[false,false,true]],[future,[false,false,false]],[bad,[false,false,null]],[badEnd,[false,false,null]]]) assert.deepEqual([t.isEventToday(e,NOW),t.isEventOngoing(e,NOW),t.isEventEnded(e,NOW)],expected)
 })
 test('F2 英雄卡優先序', () => {
-  for (const [events,id] of [[[endedY,future,todayA],'todayA'],[[endedY,endedSpan],null],[[endedY,future],'future'],[[run,future,todayA],'todayA'],[[future,run],'run'],[[run,endsToday],'endsToday']]) assert.equal(h.selectNextEvent(Object.freeze(events),NOW)?.id??null,id)
+  for (const [events,id] of [[[endedY,future,todayA],'todayA'],[[endedY,endedSpan],null],[[endedY,future],'future'],[[run,future,todayA],'run'],[[future,run],'run'],[[run,endsToday],'endsToday']]) assert.equal(h.selectNextEvent(Object.freeze(events),NOW)?.id??null,id)
   for (const [e,label] of [[run,'進行中'],[todayA,'今天'],[future,'還有 1 天']]) assert.equal(h.getHeroCountdownLabel(h.getDaysUntil(e,NOW)),label)
 })
 const upcomingIds=['endsToday','run','todayA','todaySpan','future','far']

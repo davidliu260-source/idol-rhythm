@@ -41,10 +41,21 @@ selection('S9 深夜邊界',[ev('d','2026-11-12')],'d',new Date('2026-11-12T15:5
 selection('S9 午夜邊界',[ev('d','2026-11-12')],null,new Date('2026-11-12T16:00:01.000Z'))
 const ongoing = selection('S10 進行中多日當英雄卡',[ev('run','2026-11-10',{endDate:'2026-11-20'})],'run')
 assert.equal(h.getHeroCountdownLabel(h.getDaysUntil(ongoing, NOW)), '進行中')
-selection('S12 今天開始優先於進行中',[ev('run','2026-11-10',{endDate:'2026-11-20'}),ev('t','2026-11-12')],'t')
+// 與「接下來」清單同一套排序：進行中（開始日早於今天）排在今天的場次前面。
+selection('S12 進行中優先於今天開始',[ev('run','2026-11-10',{endDate:'2026-11-20'}),ev('t','2026-11-12')],'run')
 selection('S13 進行中優先於未來',[ev('f','2026-11-13'),ev('run','2026-11-10',{endDate:'2026-11-20'})],'run')
-selection('S14 進行中取結束日最早',[ev('late','2026-11-10',{endDate:'2026-11-20'}),ev('early','2026-11-11',{endDate:'2026-11-15'})],'early')
+// 多筆進行中改為跟清單一樣比開始日，不再取結束日最早。
+selection('S14 進行中比開始日',[ev('late','2026-11-10',{endDate:'2026-11-20'}),ev('early','2026-11-11',{endDate:'2026-11-15'})],'late')
 selection('S15 多日已結束不入選',[ev('old','2026-11-01',{endDate:'2026-11-11'})],null)
+// 同一天：有鐘點的排在時間未定前面，不因陣列順序而改變。
+selection('S16 今天有鐘點優先於時間未定',[ev('tbd','2026-11-12'),ev('timed','2026-11-12',{time:'15:00'})],'timed')
+selection('S16b 反序仍取有鐘點',[ev('timed','2026-11-12',{time:'15:00'}),ev('tbd','2026-11-12')],'timed')
+selection('S16c 同日先比有無時間再比鐘點',[ev('late','2026-11-12',{time:'18:00'}),ev('tbd','2026-11-12'),ev('early','2026-11-12',{time:'15:00'})],'early')
+const { listUpcomingEvents } = await import('../src/lib/upcomingEvents.ts')
+const mixed = [ev('tbd','2026-11-12'),ev('sg','2026-11-12',{time:null}),ev('mm','2026-11-12',{time:'15:00'}),ev('yk','2026-11-12',{time:'18:00'}),ev('run','2026-11-10',{endDate:'2026-11-20'})]
+assert.equal(h.selectNextEvent(mixed, NOW)?.id, listUpcomingEvents(mixed, NOW)[0]?.id)
+assert.equal(h.selectNextEvent(mixed, NOW)?.id, 'run')
+console.log('PASS S16 同一天有鐘點優先、與接下來清單第一筆相同')
 assert.equal(h.getHeroCountdownLabel(-1),'進行中')
 const isTicket = e => getEventCategory(e) === 'ticket'
 selection('S11 只有過去＝空狀態輸入',past,null)
