@@ -326,7 +326,7 @@ export interface IdolPastEventsOptions {
 /**
  * 藝人頁「過去的活動」：只查這位藝人（以 slug 篩主秀藝人），已發布、公開可信度、非取消、
  * 一年內已結束的活動，結束日新到舊，最多 50 場。
- * 預設失敗回空陣列；藝人頁傳 throwOnQueryError，和「即將到來」一樣失敗就丟錯。
+ * 預設「查詢失敗」回空陣列；藝人頁傳 throwOnQueryError，和「即將到來」一樣失敗就丟錯。
  * 同台演出（event_artists）前台尚未接上，這裡先不算。
  */
 export async function getIdolPastEvents(
