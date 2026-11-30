@@ -32,10 +32,10 @@ export function parseFanStatsRows(rows: unknown): Map<string, IdolFanStats> {
   if (!Array.isArray(rows)) return map
   for (const row of rows as FanStatsRow[]) {
     if (!row || typeof row.idol_slug !== 'string' || !row.idol_slug) continue
-    map.set(row.idol_slug, {
-      followerCountRounded: validRoundedCount(row.follower_count_rounded),
-      heatTier: row.heat_tier === 'top10' || row.heat_tier === 'rising' ? row.heat_tier : null,
-    })
+    const followerCountRounded = validRoundedCount(row.follower_count_rounded)
+    // 和 075 一致：少於 10 人（人數空白）連熱度標籤也不顯示
+    const heatTier = followerCountRounded !== null && (row.heat_tier === 'top10' || row.heat_tier === 'rising') ? row.heat_tier : null
+    map.set(row.idol_slug, { followerCountRounded, heatTier })
   }
   return map
 }
@@ -53,12 +53,11 @@ export function formatHeatLabel(tier: HeatTier | null): string | null {
   return null
 }
 
-export const HEAT_EXPLANATION = '熱度只算本站會員：近 30 天新增追蹤 ×2，加上會員對未結束活動按的「想去」×1；每天更新一次。'
+export const HEAT_EXPLANATION = '熱度只算本站會員：近 30 天新增追蹤 ×2，加上會員對未結束活動按的「想去」×1；新增的追蹤與想去每天計入一次。'
 
 /** 075 還沒貼（函式不存在）：藝人頁整塊不顯示、不記警告。權限錯誤（42501）不算，要記警告才查得到 GRANT 出錯。 */
 export function isFanStatsUnavailableError(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
   if (!error) return false
-  if (error.code && !['PGRST202', '42883'].includes(error.code)) return false
-  return ['PGRST202', '42883'].includes(error.code ?? '') ||
-    /Could not find the function|function .* does not exist/i.test(error.message ?? '')
+  if (error.code) return ['PGRST202', '42883'].includes(error.code)
+  return /Could not find the function|function .* does not exist/i.test(error.message ?? '')
 }

@@ -84,10 +84,11 @@ await check('解析：少於 10、不是 10 的倍數、負數、字串都當成
     null,
   ])
   assert.deepEqual(map.get('twice'), { followerCountRounded: 120, heatTier: 'top10' })
-  assert.deepEqual(map.get('itzy'), { followerCountRounded: null, heatTier: 'rising' })
+  // 人數空白（少於 10）時，就算 RPC 回了標籤也不顯示
+  assert.deepEqual(map.get('itzy'), { followerCountRounded: null, heatTier: null })
   assert.deepEqual(map.get('bts'), { followerCountRounded: null, heatTier: null })
   assert.deepEqual(map.get('riize'), { followerCountRounded: null, heatTier: null })
-  assert.deepEqual(map.get('nct-wish'), { followerCountRounded: null, heatTier: 'top10' })
+  assert.deepEqual(map.get('nct-wish'), { followerCountRounded: null, heatTier: null })
   assert.deepEqual(map.get('g-dragon'), { followerCountRounded: null, heatTier: null })
   assert.equal(map.size, 6)
   assert.equal(lib.parseFanStatsRows(null).size, 0)
@@ -105,7 +106,7 @@ await check('文字：少於 10 人寫「累積中」不出現數字；10 人以
   assert.equal(lib.formatHeatLabel(null), null)
   assert.match(lib.HEAT_EXPLANATION, /近 30 天新增追蹤 ×2/)
   assert.match(lib.HEAT_EXPLANATION, /會員/)
-  assert.match(lib.HEAT_EXPLANATION, /每天更新/)
+  assert.match(lib.HEAT_EXPLANATION, /每天計入一次/)
   assert.match(lib.HEAT_EXPLANATION, /想去/)
 })
 

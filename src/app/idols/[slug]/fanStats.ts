@@ -16,7 +16,7 @@ export const getIdolFanStatsMap = cache(async (): Promise<Map<string, IdolFanSta
   try {
     const { data, error } = await client.rpc('get_idol_fan_stats').abortSignal(AbortSignal.timeout(FAN_STATS_TIMEOUT_MS))
     if (error) {
-      if (!isFanStatsUnavailableError(error)) console.warn('[idol fan stats] read failed', error.code ?? 'unknown')
+      if (!isFanStatsUnavailableError(error)) console.warn('[idol fan stats] read failed', error.code || 'unknown')
       return null
     }
     return parseFanStatsRows(data)
