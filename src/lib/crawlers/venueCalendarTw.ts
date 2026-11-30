@@ -15,14 +15,15 @@ import { computeSourceHash } from './sourceHash'
 import type { CalendarEntry, VenueCalendarParser } from './venueCalendar'
 import { venueUtcOffset, type VenueCalendarConfig } from './venueCalendarConfig'
 
-const clean = (text: string) => text.replace(/\s+/g, ' ').trim()
-const pad2 = (n: number | string) => String(n).padStart(2, '0')
-const dateKey = (year: number | string, month: number | string, day: number | string) =>
+// 以下小工具也給 venueCalendarJp.ts（日本四館）共用。
+export const clean = (text: string) => text.replace(/\s+/g, ' ').trim()
+export const pad2 = (n: number | string) => String(n).padStart(2, '0')
+export const dateKey = (year: number | string, month: number | string, day: number | string) =>
   toDateKey(`${year}-${pad2(month)}-${pad2(day)}`)
-const decode = (text: string) => clean(cheerio.load(`<p>${text}</p>`)('p').text())
+export const decode = (text: string) => clean(cheerio.load(`<p>${text}</p>`)('p').text())
 
 /** HH:mm（24 小時）；無效回 undefined。 */
-function clock(text: string | undefined): string | undefined {
+export function clock(text: string | undefined): string | undefined {
   const m = /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(text ?? '')
   return m ? `${pad2(m[1])}:${m[2]}` : undefined
 }
@@ -31,7 +32,7 @@ function clock(text: string | undefined): string | undefined {
  * 連結必須與列表頁同一個網站（https、同主機）且在該館節目頁的路徑底下，
  * 避免把外站或同網域其他場館的連結當成本館來源。
  */
-function sameSiteUrl(href: string | undefined, config: VenueCalendarConfig, path: RegExp): string | null {
+export function sameSiteUrl(href: string | undefined, config: VenueCalendarConfig, path: RegExp): string | null {
   if (!href) return null
   try {
     const url = new URL(href, config.listUrl)
@@ -41,16 +42,16 @@ function sameSiteUrl(href: string | undefined, config: VenueCalendarConfig, path
   }
 }
 
-/** 標題或表演者寫了取消／延期 → 分類改成 cancelled（四館的分類篩選都不收）。 */
+/** 標題或表演者寫了取消／延期 → 分類改成 cancelled（各館的分類篩選都不收）。日本館的日文寫法在 venueCalendarJp.ts 另外處理。 */
 const CANCELLED = /[（(【\[]\s*(?:取消|中止|停演|延期|cancell?(?:ed)?|postponed)\s*[）)】\]]|^\s*(?:取消|停演|延期)[：:｜|]/i
 
-function entry(fields: Omit<CalendarEntry, 'dateEnd'> & { dateEnd?: string }): CalendarEntry {
+export function entry(fields: Omit<CalendarEntry, 'dateEnd'> & { dateEnd?: string }): CalendarEntry {
   const cancelled = CANCELLED.test(fields.title) || CANCELLED.test(fields.performer ?? '')
   return { ...fields, category: cancelled ? 'cancelled' : fields.category, dateEnd: fields.dateEnd ?? fields.dateStart }
 }
 
 /** 版型改掉時不要默默回 0 筆：丟錯讓這次執行記成失敗（會進爬蟲故障提醒）。 */
-function layoutChanged(venue: string, what: string): never {
+export function layoutChanged(venue: string, what: string): never {
   throw new Error(`${venue}列表頁版型可能改了：${what}`)
 }
 

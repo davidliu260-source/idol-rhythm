@@ -161,7 +161,9 @@ check('爬蟲、ICS、API、提醒排程、Supabase 與 Vercel 路徑維持分�
     // 亞洲場次 PR 1（共用基礎）只放行場館行事曆的 parser 與每館設定（高雄巨蛋存檔內容不變，由 check-asia-venue-foundation.mjs 鎖住）
     ':(exclude)src/lib/crawlers/venueCalendar.ts', ':(exclude)src/lib/crawlers/venueCalendarConfig.ts',
     // 亞洲場次 PR 2（台灣四館）只放行新的台灣四館 parser（只讀列表、存檔內容由 check-asia-venues-tw.mjs 鎖住）
-    ':(exclude)src/lib/crawlers/venueCalendarTw.ts']
+    ':(exclude)src/lib/crawlers/venueCalendarTw.ts',
+    // 亞洲場次 PR 3（日本四館）只放行新的日本四館 parser（只讀列表、存檔內容由 check-asia-venues-jp.mjs 鎖住）
+    ':(exclude)src/lib/crawlers/venueCalendarJp.ts']
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
     // ICS 台北時間：只放行組檔 buildIcs.ts（公開與私人訂閱共用），不是放寬整個 ics 目錄。
   // Next 15 cookies() 改為 await：受保護路徑若有變更，只允許在 getSupabaseServerClient() 前加 await。

@@ -12,6 +12,7 @@ import type { CrawlerSourceRow } from './crawlerSource'
 import { buildIdolMatchIndex, matchIdolFromTitle, normalizeName, type IdolForMatching } from './idolMatcher'
 import { computeSourceHash } from './sourceHash'
 import { listEntryCandidate, TW_VENUE_PARSERS } from './venueCalendarTw'
+import { JP_VENUE_PARSERS } from './venueCalendarJp'
 import {
   KAOARENA_VENUE_CALENDAR, venueUtcOffset, type VenueCalendarConfig, type VenueCalendarParserId,
 } from './venueCalendarConfig'
@@ -268,6 +269,7 @@ export interface VenueCalendarParser {
 
 export const VENUE_CALENDAR_PARSERS: Readonly<Record<VenueCalendarParserId, VenueCalendarParser>> = {
   ...TW_VENUE_PARSERS,
+  ...JP_VENUE_PARSERS,
   kaoarena: {
     // 今年與明年兩頁（與改版前相同）。
     listPageUrls: (config, today) => {
