@@ -1,7 +1,8 @@
 // 亞洲場次第一批 PR 2：台灣四館（北流、Zepp New Taipei、高流、臺北小巨蛋）。
 // 執行：node scripts/check-asia-venues-tw.mjs
 // 只讀程式與 fixtures（scripts/fixtures/venues-tw/，2026-11-30 從各館官網存下；已拿掉 script／style 與圖片標籤、圖片網址，
-// 高流只留活動資料那一行；zepp-newtaipei-empty.html 是 2027-01 頁拿掉卡片，模擬沒有場次的月份）；
+// 高流只留活動資料那一行；zepp-newtaipei-2027-06-empty.html 是官網真的沒有場次的月份，
+// zepp-newtaipei-empty.html 是 2027-01 頁拿掉卡片）；
 // 不連網、不連資料庫、不讀 .env。
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -156,22 +157,22 @@ test('臺北小巨蛋：伺服器端 HTML 列表；多日場一筆（起訖＋�
   const ranged = tw.parseTaipeiArenaList('<a href="News_Content.aspx?n=1&s=ABC123" title="2026/12/12~12/20《EXO》">x</a>', C['taipei-arena'].listUrl, C['taipei-arena']).entries[0]
   assert.deepEqual([ranged.dateStart, ranged.dateEnd, ranged.dateLabel], ['2026-12-12', '2026-12-20', '12/12~12/20'])
   // 看不懂的格式不猜
-  for (const t of ['2026/12/5-6《X》', '2026/12/20~12/13《X》', '2026/12/12、《X》']) assert.equal(tw.parseArenaTitle(t), null, t)
+  for (const t of ['2026/12/5-6《X》', '2026/12/20~12/13《X》', '2026/12/12、《X》', '2026/12/12(六)、12/13(日)《X》', '2026/12/12至12/20《X》', '2026/12/12及12/13《X》', '2026/12/12－12/20《X》']) assert.equal(tw.parseArenaTitle(t), null, t)
 })
 
-test('連結一律同站 https：外站、http、javascript 連結都不收', () => {
+test('連結一律同站 https：外站、http、javascript、同網域其他路徑都不收（全部不收時當版型問題丟錯）', () => {
   const tmc = `<a class="c-card-clip-wrap" href="https://evil.example.com/tw/blog/show/x"><div class="c-card-clip__title">EXO</div><div class="c-card-clip__info"><span class="date">2026.12.20</span></div></a>
     <a class="c-card-clip-wrap" href="javascript:alert(1)"><div class="c-card-clip__title">EXO</div><div class="c-card-clip__info"><span class="date">2026.12.20</span></div></a>`
-  assert.equal(tw.parseTmcList(tmc, C.tmc.listUrl, C.tmc).entries.length, 0)
+  assert.throws(() => tw.parseTmcList(tmc, C.tmc.listUrl, C.tmc), /解析不出來/)
   const zepp = `<div class="swiper-scheduleWrap"></div><div class="sch-contentWrap"><a class="sch-content" href="http://www.zepp.co.jp/hall/newtaipei/schedule/single/?rid=1"></a><a class="sch-content" href="https://zepp.evil.jp/hall/newtaipei/schedule/single/?rid=2"></a></div>`
-  assert.equal(tw.parseZeppList(zepp, C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']).entries.length, 0)
+  assert.throws(() => tw.parseZeppList(zepp, C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']), /解析不出來/)
   const arena = `<a href="https://evil.example.com/News_Content.aspx?s=1" title="2026/12/20《EXO》">x</a><a href="https://www.arena.taipei/Other.aspx?x=News_Content.aspx&s=2" title="2026/12/20《EXO》">x</a>`
-  assert.equal(tw.parseTaipeiArenaList(arena, C['taipei-arena'].listUrl, C['taipei-arena']).entries.length, 0)
+  assert.throws(() => tw.parseTaipeiArenaList(arena, C['taipei-arena'].listUrl, C['taipei-arena']), /解析不出來/)
   // 同網域但不是本館節目頁的路徑也不收（例：Zepp 其他館、高流新聞頁）
   const zeppOther = `<div class="swiper-scheduleWrap"></div><div class="sch-contentWrap"><a class="sch-content" href="https://www.zepp.co.jp/hall/sapporo/schedule/single/?rid=3"><span class="sch-content-date__year">2026</span><span class="sch-content-date__month">12.20</span><span class="sch-content-text__ttl">EXO</span></a></div>`
-  assert.equal(tw.parseZeppList(zeppOther, C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']).entries.length, 0)
+  assert.throws(() => tw.parseZeppList(zeppOther, C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']), /解析不出來/)
   const kpmcOther = '<script>var items={"a":[{"id":1,"link":"https://kpmc.com.tw/news/x/","date_time":"12.20 (Sun) 19:00","year":"2026","desc":"EXO","show_category":134}]};</script>'
-  assert.equal(tw.parseKpmcList(kpmcOther, C.kpmc.listUrl, C.kpmc).entries.length, 0)
+  assert.throws(() => tw.parseKpmcList(kpmcOther, C.kpmc.listUrl, C.kpmc), /解析不出來/)
   assert.equal(tw.parseKpmcList(kpmcOther.replace('/news/x/', '/program/x/'), C.kpmc.listUrl, C.kpmc).entries.length, 1)
 })
 
@@ -197,10 +198,17 @@ test('版型改掉時丟錯（不會默默變 0 筆）；合法的空頁不丟�
   assert.equal(tw.parseTmcList(fx('tmc-show-p3'), 'https://www.tmc.taipei/tw/blog/show?filter=x', C.tmc).entries.length, 0)
   assert.throws(() => tw.parseZeppList('<html></html>', C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']), /版型/)
   assert.equal(tw.parseZeppList(fx('zepp-newtaipei-empty'), C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']).entries.length, 0)
+  assert.equal(tw.parseZeppList(fx('zepp-newtaipei-2027-06-empty'), C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']).entries.length, 0)
+  // 有卡片／資料卻一筆都解析不出來（例：卡片內 class 改名）→ 也當版型改了
+  assert.throws(() => tw.parseZeppList(fx('zepp-newtaipei-2026-12').replaceAll('sch-content-date__year', 'x-year'), C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']), /解析不出來/)
+  assert.throws(() => tw.parseTmcList(fx('tmc-show-p1').replaceAll('c-card-clip__title', 'x-title'), C.tmc.listUrl, C.tmc), /解析不出來/)
+  assert.throws(() => tw.parseKpmcList(fx('kpmc-program').replaceAll('"date_time"', '"x_time"'), C.kpmc.listUrl, C.kpmc), /解析不出來/)
+  assert.throws(() => tw.parseTaipeiArenaList(fx('taipei-arena-public-events').replaceAll('News_Content.aspx', 'News_Content.aspx/x'), C['taipei-arena'].listUrl, C['taipei-arena']), /解析不出來/)
   assert.throws(() => tw.parseTaipeiArenaList('<html></html>', C['taipei-arena'].listUrl, C['taipei-arena']), /版型/)
   // 北流網址裡壞掉的 % 編碼 → 略過那張卡，不讓整次失敗
   const bad = `<a class="c-card-clip-wrap" href="/tw/blog/show/%E0%A4%A"><div class="c-card-clip__title">EXO</div><div class="c-card-clip__info"><span class="date">2026.12.20</span></div></a>`
-  assert.deepEqual(tw.parseTmcList(bad, 'https://www.tmc.taipei/tw/blog/show?filter=x', C.tmc).entries, [])
+  const good = bad.replace('%E0%A4%A', 'EXO2026')
+  assert.deepEqual(tw.parseTmcList(bad + good, 'https://www.tmc.taipei/tw/blog/show?filter=x', C.tmc).entries.map((e) => e.detailId), ['EXO2026'])
 })
 
 // ── 3. 候選內容 ──────────────────────────────────────────────────────────────

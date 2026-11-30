@@ -42,7 +42,7 @@ function sameSiteUrl(href: string | undefined, config: VenueCalendarConfig, path
 }
 
 /** 標題或表演者寫了取消／延期 → 分類改成 cancelled（四館的分類篩選都不收）。 */
-const CANCELLED = /[（(【\[]\s*(?:取消|中止|停演|延期|cancel(?:led)?|postponed)\s*[）)】\]]|^\s*(?:取消|停演|延期)[：:｜|]/i
+const CANCELLED = /[（(【\[]\s*(?:取消|中止|停演|延期|cancell?(?:ed)?|postponed)\s*[）)】\]]|^\s*(?:取消|停演|延期)[：:｜|]/i
 
 function entry(fields: Omit<CalendarEntry, 'dateEnd'> & { dateEnd?: string }): CalendarEntry {
   const cancelled = CANCELLED.test(fields.title) || CANCELLED.test(fields.performer ?? '')
@@ -86,6 +86,7 @@ export function parseTmcList(html: string, pageUrl: string, config: VenueCalenda
     try { detailId = decodeURIComponent(slug) } catch { return }
     entries.push(entry({ detailId, sourceUrl, pageUrl, title, category, ...dates, hall }))
   })
+  if (cards.length && !entries.length) layoutChanged('北流', `有 ${cards.length} 筆卻一筆都解析不出來`)
   return { fetched: cards.length, entries }
 }
 
@@ -113,6 +114,7 @@ export function parseZeppList(html: string, pageUrl: string, config: VenueCalend
     if (!sourceUrl || !rid || !/^\d+$/.test(rid) || !dateStart || !title) return
     entries.push(entry({ detailId: rid, sourceUrl, pageUrl, title, category: 'live', dateStart, performer: performer || undefined, showTime }))
   })
+  if (cards.length && !entries.length) layoutChanged('Zepp New Taipei', `有 ${cards.length} 筆卻一筆都解析不出來`)
   return { fetched: cards.length, entries }
 }
 
@@ -171,6 +173,7 @@ export function parseKpmcList(html: string, pageUrl: string, config: VenueCalend
       showTime: dt?.[3] && clock(dt[3]) !== '00:00' ? clock(dt[3]) : undefined, hall: decode(str(item.location)) || undefined,
     }))
   }
+  if (items.length && !entries.length) layoutChanged('高流', `有 ${items.length} 筆卻一筆都解析不出來`)
   return { fetched: items.length, entries }
 }
 
@@ -206,6 +209,8 @@ export function parseArenaTitle(text: string) {
   const unique = Array.from(new Set(dates))
   const title = arenaTitle(m[8])
   if (!title || unique.join() !== [...unique].sort().join()) return null
+  // 「《」前面還有日期（例：12/12(六)、12/13、12/12至12/20）＝沒列入的寫法 → 不猜
+  if (/\d{1,2}\/\d{1,2}/.test(m[8].split('《')[0])) return null
   return { dates: unique, range: false, title }
 }
 
@@ -233,6 +238,7 @@ export function parseTaipeiArenaList(html: string, pageUrl: string, config: Venu
       dateLabel: range ? `${md(dates[0])}~${md(dates[1])}` : dates.length > 1 ? dates.map(md).join('、') : undefined,
     }))
   })
+  if (links.length && !entries.length) layoutChanged('臺北小巨蛋', `有 ${links.length} 筆卻一筆都解析不出來`)
   return { fetched: links.length, entries }
 }
 
