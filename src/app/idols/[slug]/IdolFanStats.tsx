@@ -21,10 +21,7 @@ export default async function IdolFanStats({ slug }: { slug: string }) {
         {formatFollowerLabel(stats)}
       </span>
       {heat && (
-        <span
-          className="inline-flex items-center gap-1 rounded-full border border-[#ff6cb7]/28 bg-[#ff4ca1]/12 px-2.5 py-1 font-semibold text-[#ffb3da]"
-          title={HEAT_EXPLANATION}
-        >
+        <span className="inline-flex items-center gap-1 rounded-full border border-[#ff6cb7]/28 bg-[#ff4ca1]/12 px-2.5 py-1 font-semibold text-[#ffb3da]">
           <Flame aria-hidden="true" className="h-3.5 w-3.5" />
           {heat}
         </span>

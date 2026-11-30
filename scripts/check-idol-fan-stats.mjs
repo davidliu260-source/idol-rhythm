@@ -53,6 +53,13 @@ globalThis.fetch = async (input, init) => {
     rpcCalls.push({ method: init?.method ?? 'GET', body: init?.body ?? null })
     const [status, body] = rpcResponse()
     if (status === 'throw') throw new TypeError('fetch failed')
+    if (status === 'hang') {
+      return new Promise((_, reject) => {
+        const signal = init?.signal
+        if (!signal) return // 沒帶 signal 就永遠不回（測試會因此失敗）
+        signal.addEventListener('abort', () => reject(signal.reason ?? new DOMException('aborted', 'AbortError')))
+      })
+    }
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
   }
   return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
@@ -93,10 +100,12 @@ await check('文字：少於 10 人寫「累積中」不出現數字；10 人以
   assert.doesNotMatch(lib.formatFollowerLabel({ followerCountRounded: null, heatTier: null }), /\d/)
   assert.equal(lib.formatFollowerLabel({ followerCountRounded: 10, heatTier: null }), '10+ 位站內會員追蹤')
   assert.equal(lib.formatFollowerLabel({ followerCountRounded: 1200, heatTier: null }), '1,200+ 位站內會員追蹤')
-  assert.equal(lib.formatHeatLabel('top10'), '本月站內熱度前 10%')
+  assert.equal(lib.formatHeatLabel('top10'), '近 30 天站內熱度前 10%')
   assert.equal(lib.formatHeatLabel('rising'), '站內熱度上升中')
   assert.equal(lib.formatHeatLabel(null), null)
-  assert.match(lib.HEAT_EXPLANATION, /近 30 天新增追蹤/)
+  assert.match(lib.HEAT_EXPLANATION, /近 30 天新增追蹤 ×2/)
+  assert.match(lib.HEAT_EXPLANATION, /會員/)
+  assert.match(lib.HEAT_EXPLANATION, /每天更新/)
   assert.match(lib.HEAT_EXPLANATION, /想去/)
 })
 
@@ -117,9 +126,14 @@ await check('075 未貼（PGRST202）：回 null、不丟錯、不寫警告', as
   assert.equal(warnings.length, 0)
 })
 
-await check('權限不足（42501）也當成沒有；其他錯誤、網路錯誤回 null 並只記錯誤代碼', async () => {
+await check('權限不足（42501）回 null 但要記警告；其他錯誤、網路錯誤回 null 並只記錯誤代碼', async () => {
   rpcResponse = () => [401, { code: '42501', message: 'permission denied for function get_idol_fan_stats', details: null, hint: null }]
+  warnings.length = 0
   assert.equal(await fetcher.getIdolFanStatsMap(), null)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /42501/)
+  assert.equal(lib.isFanStatsUnavailableError({ code: '42501', message: 'permission denied for function get_idol_fan_stats' }), false)
+  assert.equal(lib.isFanStatsUnavailableError({ code: '42883', message: 'function public.get_idol_fan_stats() does not exist' }), true)
   rpcResponse = () => [500, { code: 'XX000', message: 'boom', details: null, hint: null }]
   warnings.length = 0
   assert.equal(await fetcher.getIdolFanStatsMap(), null)
@@ -129,6 +143,20 @@ await check('權限不足（42501）也當成沒有；其他錯誤、網路錯�
   rpcResponse = () => ['throw']
   assert.equal(await fetcher.getIdolFanStatsMap(), null)
 })
+await check('RPC 卡住：3 秒逾時回 null，不拖住整頁', async () => {
+  assert.equal(fetcher.FAN_STATS_TIMEOUT_MS, 3000)
+  rpcResponse = () => ['hang']
+  // AbortSignal.timeout 的計時器不會讓 node 保持執行，另外掛一個計時器撐住
+  const keepAlive = setTimeout(() => {}, 10_000)
+  const started = Date.now()
+  try {
+    assert.equal(await fetcher.getIdolFanStatsMap(), null)
+  } finally {
+    clearTimeout(keepAlive)
+  }
+  const elapsed = Date.now() - started
+  assert.ok(elapsed >= 2500 && elapsed < 6000, `逾時時間不對：${elapsed}ms`)
+})
 console.warn = originalWarn
 
 await check('075：SECURITY DEFINER、search_path 空、只 GRANT EXECUTE 給 anon、不回 user_id／分數、不動表與 RLS', () => {
@@ -137,6 +165,7 @@ await check('075：SECURITY DEFINER、search_path 空、只 GRANT EXECUTE 給 an
   assert.match(body, /CREATE OR REPLACE FUNCTION public\.get_idol_fan_stats\(\)\s*\nRETURNS TABLE \(idol_slug text, follower_count_rounded integer, heat_tier text\)/)
   assert.match(body, /SECURITY DEFINER\s*\nSET search_path = ''/)
   assert.match(body, /STABLE/)
+  assert.match(body, /ALTER FUNCTION public\.get_idol_fan_stats\(\) OWNER TO postgres;/)
   assert.match(body, /REVOKE ALL ON FUNCTION public\.get_idol_fan_stats\(\) FROM PUBLIC, anon, authenticated, service_role;/)
   const grants = body.match(/^\s*GRANT[^;]*;/gm) ?? []
   assert.deepEqual(grants.map((g) => g.trim()), ['GRANT EXECUTE ON FUNCTION public.get_idol_fan_stats() TO anon;'])
@@ -146,11 +175,19 @@ await check('075：SECURITY DEFINER、search_path 空、只 GRANT EXECUTE 給 an
   assert.doesNotMatch(finalSelect, /user_id|device_hash|r\.score\s*(,|$)|r\.total\s*(,|$)|r\.recent\s*(,|$)/m)
   // 少於 10 人回 NULL，和程式的門檻一致；捨去到 10／100
   assert.match(finalSelect, /WHEN r\.total < 10\s+THEN NULL/)
+  // 少於 10 人連熱度標籤也不回（否則「上升中」會洩露少量人數的變化）
+  const heatCase = finalSelect.slice(finalSelect.indexOf("'top10'") - 200, finalSelect.indexOf("'top10'"))
+  assert.match(heatCase, /CASE\s+WHEN r\.total < 10 THEN NULL\s+WHEN r\.score >= 10/)
   assert.match(finalSelect, /\(r\.total \/ 10\) \* 10/)
   assert.match(finalSelect, /\(r\.total \/ 100\) \* 100/)
   // 熱度：近 30 天新增追蹤 × 2 ＋ 未結束公開活動的想去數；只回 top10／rising
   assert.match(body, /COALESCE\(fo\.recent, 0\) \* 2 \+ COALESCE\(wa\.upcoming_wants, 0\) AS score/)
   assert.match(body, /e\.is_published = true/)
+  // 只算登入會員的想去（匿名票可換裝置代碼灌票），且只算到台北今天 00:00 以前
+  assert.match(body, /WHERE w\.user_id IS NOT NULL\s+AND w\.created_at < t\.cutoff/)
+  assert.match(body, /WHERE f\.created_at < t\.cutoff/)
+  assert.match(body, /date_trunc\('day', pg_catalog\.now\(\) AT TIME ZONE 'Asia\/Taipei'\) AT TIME ZONE 'Asia\/Taipei'\) AS cutoff/)
+  assert.doesNotMatch(body.slice(body.indexOf('AS $fn$')), /pg_catalog\.now\(\) - interval/, '新增追蹤要以 cutoff 為基準，不能用 now()')
   assert.match(body, /e\.trust_level IN \('official', 'media', 'aggregator'\)/)
   assert.match(body, /e\.status <> 'cancelled'/)
   assert.match(body, /COALESCE\(e\.end_date, e\.date\) >= t\.d/)
@@ -166,6 +203,8 @@ await check('075：所有表都寫 public. 前綴（search_path 是空的）', (
     assert.equal(bare, null, `${table} 沒寫 public.`)
   }
   assert.doesNotMatch(fn, /auth\.uid\(\)|auth\.users/)
+  // 型別轉換也寫完整（integer／interval 是關鍵字，不受 search_path 影響）
+  assert.doesNotMatch(fn, /::date\b/)
 })
 
 await check('前台元件：伺服器元件、不讀登入資料、讀不到就不顯示；頁面接上、仍是 ISR 300', () => {
@@ -178,7 +217,7 @@ await check('前台元件：伺服器元件、不讀登入資料、讀不到就�
   const fetch = read('src/app/idols/[slug]/fanStats.ts')
   assert.match(fetch, /getSupabaseClient\(\)/)
   assert.doesNotMatch(fetch, /getSupabaseServerClient|cookies|service_role|SERVICE_ROLE/)
-  assert.match(fetch, /rpc\('get_idol_fan_stats'\)/)
+  assert.match(fetch, /rpc\('get_idol_fan_stats'\)\.abortSignal\(AbortSignal\.timeout\(FAN_STATS_TIMEOUT_MS\)\)/)
   const page = read('src/app/idols/[slug]/page.tsx')
   assert.match(page, /import IdolFanStats from '\.\/IdolFanStats'/)
   assert.match(page, /<FollowIdolButton idolSlug=\{idol\.id\} idolName=\{idol\.name\} \/>\n\s*<IdolFanStats slug=\{idol\.id\} \/>/)

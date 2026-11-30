@@ -6,11 +6,17 @@
 --     idol_slug               藝人 slug（本來就公開）
 --     follower_count_rounded  站內會員追蹤人數，**少於 10 人回 NULL**；
 --                             10–999 人無條件捨去到 10 的倍數、1000 人以上捨去到 100 的倍數
---                             （精確人數不離開資料庫，避免從人數變化反推出某個人追蹤／取消）
---     heat_tier               'top10' | 'rising' | NULL（只回相對標籤，不回分數）
---   熱度＝近 30 天新增追蹤數 × 2 ＋ 這位藝人未結束公開活動的「想去」總數 × 1（只用站內資料）。
---     'top10'  ：熱度排名在上架藝人前 10%（無條件進位），且熱度至少 10
+--     heat_tier               'top10' | 'rising' | NULL（只回相對標籤，不回分數）；**少於 10 人一律 NULL**
+--   熱度＝近 30 天新增追蹤數 × 2 ＋ 登入會員對這位藝人未結束公開活動按的「想去」數 × 1（只用站內會員資料，
+--         不算未登入訪客的匿名想去：那可以換裝置代碼一直灌）。
+--     'top10'  ：熱度排名在上架藝人前 10%（無條件進位；同分並列，可能略多於 10%），且熱度至少 10
 --     'rising' ：不是 top10，近 30 天新增追蹤至少 3 人，且多於前一個 30 天
+--                （前一個 30 天只算現在還在追蹤的人，會稍微偏向判成上升，可接受）
+--   所有「新增」與「想去」都只算到**台北今天 00:00 以前**：數字一天只變一次，
+--   避免有人每秒呼叫、比對前後差異，即時看出某個人剛追蹤。
+--   限制（如實說明）：取消追蹤會立刻減少總數；有心人若準備大量分身帳號，仍可能長期推估出大略人數。
+--   這裡防的是一般旁觀與即時比對，不是能防所有推估。
+--   每次呼叫會彙總整張 user_follows／event_wants（目前資料量小）；回傳列數 = 上架藝人數（PostgREST 預設上限 1000 列）。
 --
 -- 安全：
 --   - SECURITY DEFINER + SET search_path = ''（所有物件都寫完整 schema）。
@@ -34,7 +40,9 @@ SECURITY DEFINER
 SET search_path = ''
 AS $fn$
   WITH today AS (
-    SELECT (pg_catalog.now() AT TIME ZONE 'Asia/Taipei')::date AS d
+    SELECT (pg_catalog.now() AT TIME ZONE 'Asia/Taipei')::pg_catalog.date AS d,
+           -- 台北今天 00:00（timestamptz）
+           (pg_catalog.date_trunc('day', pg_catalog.now() AT TIME ZONE 'Asia/Taipei') AT TIME ZONE 'Asia/Taipei') AS cutoff
   ),
   active AS (
     SELECT i.id, i.slug
@@ -44,10 +52,12 @@ AS $fn$
   follows AS (
     SELECT f.idol_id,
            pg_catalog.count(*)::integer AS total,
-           (pg_catalog.count(*) FILTER (WHERE f.created_at >= pg_catalog.now() - interval '30 days'))::integer AS recent,
-           (pg_catalog.count(*) FILTER (WHERE f.created_at >= pg_catalog.now() - interval '60 days'
-                                          AND f.created_at <  pg_catalog.now() - interval '30 days'))::integer AS previous
+           (pg_catalog.count(*) FILTER (WHERE f.created_at >= t.cutoff - interval '30 days'))::integer AS recent,
+           (pg_catalog.count(*) FILTER (WHERE f.created_at >= t.cutoff - interval '60 days'
+                                          AND f.created_at <  t.cutoff - interval '30 days'))::integer AS previous
     FROM public.user_follows f
+    CROSS JOIN today t
+    WHERE f.created_at < t.cutoff
     GROUP BY f.idol_id
   ),
   wants AS (
@@ -55,7 +65,9 @@ AS $fn$
     FROM public.event_wants w
     JOIN public.events e ON e.id = w.event_id
     CROSS JOIN today t
-    WHERE e.is_published = true
+    WHERE w.user_id IS NOT NULL
+      AND w.created_at < t.cutoff
+      AND e.is_published = true
       AND e.trust_level IN ('official', 'media', 'aggregator')
       AND e.status <> 'cancelled'
       AND COALESCE(e.end_date, e.date) >= t.d
@@ -84,6 +96,7 @@ AS $fn$
            ELSE (r.total / 100) * 100
          END,
          CASE
+           WHEN r.total < 10 THEN NULL
            WHEN r.score >= 10 AND r.heat_rank <= pg_catalog.ceil(r.idol_total * 0.1) THEN 'top10'
            WHEN r.recent >= 3 AND r.recent > r.previous THEN 'rising'
          END
@@ -92,6 +105,9 @@ $fn$;
 
 COMMENT ON FUNCTION public.get_idol_fan_stats() IS
   '075: per active idol, rounded site-member follower count (NULL below 10) and a relative heat tier (top10/rising/NULL). Never returns user ids, raw scores, or row-level data.';
+
+-- 擁有者明確指定為 postgres：SECURITY DEFINER 以它的身分讀 user_follows／event_wants（兩表未 FORCE RLS）。
+ALTER FUNCTION public.get_idol_fan_stats() OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION public.get_idol_fan_stats() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_idol_fan_stats() TO anon;

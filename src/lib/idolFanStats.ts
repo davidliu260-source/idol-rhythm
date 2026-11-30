@@ -48,16 +48,17 @@ export function formatFollowerLabel(stats: IdolFanStats): string {
 }
 
 export function formatHeatLabel(tier: HeatTier | null): string | null {
-  if (tier === 'top10') return '本月站內熱度前 10%'
+  if (tier === 'top10') return '近 30 天站內熱度前 10%'
   if (tier === 'rising') return '站內熱度上升中'
   return null
 }
 
-export const HEAT_EXPLANATION = '熱度只算本站資料：近 30 天新增追蹤與未結束活動的「想去」數。'
+export const HEAT_EXPLANATION = '熱度只算本站會員：近 30 天新增追蹤 ×2，加上會員對未結束活動按的「想去」×1；每天更新一次。'
 
-/** 075 還沒貼（函式不存在）或權限不足：藝人頁整塊不顯示。 */
+/** 075 還沒貼（函式不存在）：藝人頁整塊不顯示、不記警告。權限錯誤（42501）不算，要記警告才查得到 GRANT 出錯。 */
 export function isFanStatsUnavailableError(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
   if (!error) return false
-  return ['PGRST202', '42883', '42501'].includes(error.code ?? '') ||
+  if (error.code && !['PGRST202', '42883'].includes(error.code)) return false
+  return ['PGRST202', '42883'].includes(error.code ?? '') ||
     /Could not find the function|function .* does not exist/i.test(error.message ?? '')
 }
