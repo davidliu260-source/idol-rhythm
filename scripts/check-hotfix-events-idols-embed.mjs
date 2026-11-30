@@ -75,7 +75,7 @@ check('events→idols 內嵌都指名 events_idol_id_fkey', () => {
     ['src/lib/supabase/events.ts', 'src/app/admin/events/[id]/edit/page.tsx', 'src/app/admin/events/[id]/page.tsx']
       .map((path) => [path, hinted.filter((h) => h.file === path).length]),
   )
-  assert.equal(byFile['src/lib/supabase/events.ts'], 2, 'events.ts should have 2 hinted embeds')
+  assert.equal(byFile['src/lib/supabase/events.ts'], 3, 'events.ts should have 3 hinted embeds (getPublishedEvents, getIdolPastEvents, getEventById)')
   assert.equal(byFile['src/app/admin/events/[id]/edit/page.tsx'], 1, 'admin edit should have 1 hinted embed')
   assert.equal(byFile['src/app/admin/events/[id]/page.tsx'], 1, 'admin detail should have 1 hinted embed')
 })
