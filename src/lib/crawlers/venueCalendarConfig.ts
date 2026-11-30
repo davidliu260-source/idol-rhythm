@@ -10,6 +10,7 @@ import { REGION_TIME_ZONES } from '../timeZones'
 
 /** 每種網站版型一個 parser。 */
 export type VenueCalendarParserId = 'kaoarena' | 'tmc' | 'zepp' | 'kpmc' | 'taipei-arena'
+  | 'tokyo-dome' | 'k-arena' | 'kyocera-dome' | 'lala-arena'
 
 export interface VenueCalendarConfig {
   /** crawler_sources.config.venueKey */
@@ -104,12 +105,77 @@ export const TAIPEI_ARENA_VENUE_CALENDAR: VenueCalendarConfig = {
   categories: ['已公開活動'],
 }
 
+// ── 日本四館（亞洲場次 PR 3）：只讀列表頁，只收標題、日期／時間、場館、連結（Dave 選的 option B） ──
+
+export const TOKYO_DOME_VENUE_CALENDAR: VenueCalendarConfig = {
+  venueKey: 'tokyo-dome',
+  sourceKey: 'tokyo-dome-venue-calendar',
+  // 東京ドーム「スケジュール」：月份用 ?date=YYYY-MM-01（官網切換月份就是換這個參數重新載入頁面）
+  listUrl: 'https://www.tokyo-dome.co.jp/dome/event',
+  parserId: 'tokyo-dome',
+  venue: { zh: '東京巨蛋', en: 'Tokyo Dome', ja: '東京ドーム' },
+  cityZh: '東京',
+  countryCode: 'JP',
+  address: '東京都文京区後楽1-3-61',
+  locationHints: ['東京巨蛋', '东京巨蛋', '東京ドーム', 'tokyodome', '도쿄돔', '後楽1-3-61'],
+  // 官網分類：コンサート、イベント（韓團有時標イベント）；野球、スポーツ不收
+  categories: ['コンサート', 'イベント'],
+}
+
+export const K_ARENA_YOKOHAMA_VENUE_CALENDAR: VenueCalendarConfig = {
+  venueKey: 'k-arena-yokohama',
+  sourceKey: 'k-arena-yokohama-venue-calendar',
+  // Kアリーナ横浜「公演スケジュール」：月份用 ?y=&m=（官網切換月份就是換這兩個參數重新載入頁面）
+  listUrl: 'https://k-arena.com/schedule/',
+  parserId: 'k-arena',
+  venue: { zh: 'K-Arena 橫濱', en: 'K-Arena Yokohama', ja: 'Kアリーナ横浜' },
+  cityZh: '橫濱',
+  countryCode: 'JP',
+  address: '神奈川県横浜市西区みなとみらい6-2-14',
+  locationHints: ['k-arena橫濱', 'k-arena横浜', 'k-arenayokohama', 'kアリーナ横浜', 'k아레나', 'みなとみらい6-2-14'],
+  // 列表沒有分類（全是公演）；取消場次改成 cancelled 而不收
+  categories: ['live'],
+}
+
+export const KYOCERA_DOME_OSAKA_VENUE_CALENDAR: VenueCalendarConfig = {
+  venueKey: 'kyocera-dome-osaka',
+  sourceKey: 'kyocera-dome-osaka-venue-calendar',
+  // 京セラドーム大阪「イベントスケジュール」：月份用 ?yearId=&monthId=（官網的前月／次月連結）
+  listUrl: 'https://www.kyoceradome-osaka.jp/schedule/',
+  parserId: 'kyocera-dome',
+  venue: { zh: '京瓷巨蛋大阪', en: 'Kyocera Dome Osaka', ja: '京セラドーム大阪' },
+  cityZh: '大阪',
+  countryCode: 'JP',
+  address: '大阪府大阪市西区千代崎3-中2-1',
+  locationHints: ['京瓷巨蛋', '京セラドーム', 'kyoceradome', '교세라돔', '千代崎3'],
+  categories: ['コンサート', 'イベント'],
+}
+
+export const LALA_ARENA_VENUE_CALENDAR: VenueCalendarConfig = {
+  venueKey: 'lala-arena-tokyo-bay',
+  sourceKey: 'lala-arena-tokyo-bay-venue-calendar',
+  // ららアリーナ 東京ベイ「イベント情報」：一頁含往後各月（伺服器直接輸出 HTML）
+  listUrl: 'https://lalaarenatokyo-bay.com/event/',
+  parserId: 'lala-arena',
+  venue: { zh: 'LaLa arena TOKYO-BAY', en: 'LaLa arena TOKYO-BAY', ja: 'ららアリーナ 東京ベイ' },
+  cityZh: '船橋',
+  countryCode: 'JP',
+  address: '千葉県船橋市浜町2丁目5',
+  locationHints: ['lalaarena', 'ららアリーナ', 'lala體育館', '船橋市浜町2'],
+  // 官網分類 ENTERTAINMENT；SPORTS、EXHIBITION、OTHER 不收
+  categories: ['ENTERTAINMENT'],
+}
+
 export const VENUE_CALENDARS: Readonly<Record<string, VenueCalendarConfig>> = {
   [KAOARENA_VENUE_CALENDAR.venueKey]: KAOARENA_VENUE_CALENDAR,
   [TMC_VENUE_CALENDAR.venueKey]: TMC_VENUE_CALENDAR,
   [ZEPP_NEW_TAIPEI_VENUE_CALENDAR.venueKey]: ZEPP_NEW_TAIPEI_VENUE_CALENDAR,
   [KPMC_VENUE_CALENDAR.venueKey]: KPMC_VENUE_CALENDAR,
   [TAIPEI_ARENA_VENUE_CALENDAR.venueKey]: TAIPEI_ARENA_VENUE_CALENDAR,
+  [TOKYO_DOME_VENUE_CALENDAR.venueKey]: TOKYO_DOME_VENUE_CALENDAR,
+  [K_ARENA_YOKOHAMA_VENUE_CALENDAR.venueKey]: K_ARENA_YOKOHAMA_VENUE_CALENDAR,
+  [KYOCERA_DOME_OSAKA_VENUE_CALENDAR.venueKey]: KYOCERA_DOME_OSAKA_VENUE_CALENDAR,
+  [LALA_ARENA_VENUE_CALENDAR.venueKey]: LALA_ARENA_VENUE_CALENDAR,
 }
 
 export function venueCalendarConfig(venueKey: unknown): VenueCalendarConfig | null {
