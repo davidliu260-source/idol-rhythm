@@ -80,7 +80,7 @@ export async function POST(
     )
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return NextResponse.json(
       { ok: false, error: 'Supabase 環境變數未設定' },

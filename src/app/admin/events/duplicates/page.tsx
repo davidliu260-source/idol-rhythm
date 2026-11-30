@@ -29,7 +29,7 @@ interface Row {
 }
 
 async function getGroups(): Promise<{ groups: Row[][]; error: string | null }> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return { groups: [], error: 'Supabase 環境變數未設定' }
   const { data, error } = await supabase
     .from('events')

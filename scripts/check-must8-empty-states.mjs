@@ -16,6 +16,20 @@ const check = (name, run) => {
   console.log(`PASS ${name}`)
 }
 
+function isAwaitOnlyGetSupabaseServerClientFile(cwd, base, path) {
+  let baseSource
+  try {
+    baseSource = execFileSync('git', ['show', `${base}:${path}`], { cwd, encoding: 'utf8' })
+  } catch {
+    return false
+  }
+  const current = read(path)
+  if (baseSource === current) return true
+  const normalize = (s) => s.replace(/\bawait getSupabaseServerClient\(\)/g, 'getSupabaseServerClient()')
+  return normalize(baseSource) === normalize(current)
+    && current.includes('await getSupabaseServerClient()')
+}
+
 const now = new Date('2026-11-20T16:01:00Z') // 台北 11/21 00:01
 const events = [
   { id: 'later', city: '台北', date: '2026-11-30' },
@@ -151,7 +165,10 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   const revalidateAllowed = ':(exclude)src/app/api/admin/events/bulk-publish/route.ts'
   // 後台「送測試錯誤」：只放行這個管理員專用 route
   const testErrorAllowed = ':(exclude)src/app/api/admin/sentry-test/route.ts'
-  execFileSync('git', ['diff', '--quiet', base, '--', ...protectedPaths, ...must3Allowed, b2v2Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd })
+  const changedProtected = execFileSync('git', ['diff', '--name-only', base, '--', ...protectedPaths, ...must3Allowed, b2v2Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' }).trim().split('\n').filter(Boolean)
+  // Next 15 cookies() 改為 await：受保護路徑若有變更，只允許在 getSupabaseServerClient() 前加 await。
+  const unexpected = changedProtected.filter((path) => !isAwaitOnlyGetSupabaseServerClientFile(cwd, base, path))
+  assert.deepEqual(unexpected, [], `受保護路徑有非 await getSupabaseServerClient 的變更：${unexpected.join(', ')}`)
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...protectedPaths, ...must3Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' })
   assert.equal(untracked, '', '受保護路徑出現未追蹤檔案')
   for (const file of readdirSync(new URL('supabase/migrations/', root), { withFileTypes: true })) {

@@ -10,7 +10,7 @@ import IdolsClient, { type AdminIdol } from './IdolsClient'
 // ── Data fetcher ──────────────────────────────────────────────────────────────
 
 async function getAdminIdols(): Promise<{ idols: AdminIdol[]; error: string | null }> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return {
       idols: [],

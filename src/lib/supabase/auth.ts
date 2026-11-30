@@ -18,7 +18,7 @@ export interface CurrentUser {
  *   - auth.getUser() returns an error
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return null
 
   const {

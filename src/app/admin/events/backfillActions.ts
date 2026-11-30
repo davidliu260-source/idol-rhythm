@@ -14,7 +14,7 @@ async function requireActiveAdmin() {
   const { isAdmin } = await getCurrentAdmin()
   if (!isAdmin) throw new Error('需要管理員權限')
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) throw new Error('Supabase 未設定')
   return createSupabaseAutoTranslateStore(supabase)
 }
@@ -41,7 +41,7 @@ export async function runBackfill() {
       console.error('[revalidate-public] admin paths', error)
     }
     if (summary.translated) {
-      const supabase = getSupabaseServerClient()
+      const supabase = await getSupabaseServerClient()
       if (supabase) await revalidatePublicPagesForEventIds(supabase, eventIds)
     }
     return { ok: true as const, summary }

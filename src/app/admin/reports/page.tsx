@@ -10,7 +10,7 @@ const loadError = '無法載入錯誤回報，請稍後再試。'
 const linkClass = 'underline underline-offset-2'
 
 async function ReportsList() {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return <p role="alert">{loadError}</p>
 
   const { data: reports, error } = await supabase

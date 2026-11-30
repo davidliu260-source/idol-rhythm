@@ -69,7 +69,7 @@ interface CandidateDetail {
 // ── Data fetcher ──────────────────────────────────────────────────────────────
 
 async function getCandidate(id: string): Promise<CandidateDetail | null> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return null
 
   const { data, error } = await supabase

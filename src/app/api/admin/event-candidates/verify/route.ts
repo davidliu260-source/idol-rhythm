@@ -48,7 +48,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<VerifyRes
     return NextResponse.json({ ok: false, total: ids.length, succeeded: 0, failed: ids.length, results: [], error: `單次最多求證 ${max} 筆` }, { status: 400 })
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return NextResponse.json({ ok: false, total: ids.length, succeeded: 0, failed: ids.length, results: [], error: 'Supabase 環境變數未設定' }, { status: 500 })
   }

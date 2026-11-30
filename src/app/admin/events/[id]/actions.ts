@@ -27,7 +27,7 @@ async function revalidateEventPaths(id: string): Promise<void> {
   try {
     revalidatePath('/admin/events')
     revalidatePath(`/admin/events/${id}`)
-    const supabase = getSupabaseServerClient()
+    const supabase = await getSupabaseServerClient()
     if (supabase) {
       await revalidatePublicPagesForEventIds(supabase, [id])
       return
@@ -53,7 +53,7 @@ export interface GenerateChineseActionResult {
 export async function publishEvent(id: string): Promise<void> {
   await requireActiveAdmin()
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) throw new Error('Supabase 未設定')
 
   const { data: sources, error: sourceError } = await supabase
@@ -103,7 +103,7 @@ export async function publishEvent(id: string): Promise<void> {
 export async function unpublishEvent(id: string): Promise<void> {
   await requireActiveAdmin()
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) throw new Error('Supabase 未設定')
 
   const { error } = await supabase
@@ -129,7 +129,7 @@ export async function generateEventChineseDisplay(
   try {
     await requireActiveAdmin()
 
-    const supabase = getSupabaseServerClient()
+    const supabase = await getSupabaseServerClient()
     if (!supabase) throw new Error('Supabase 未設定')
 
     const result = await translateEvent(
@@ -154,7 +154,7 @@ export async function markEventChineseReviewed(
   try {
     await requireActiveAdmin()
 
-    const supabase = getSupabaseServerClient()
+    const supabase = await getSupabaseServerClient()
     if (!supabase) throw new Error('Supabase 未設定')
 
     const { data: event, error: fetchError } = await supabase

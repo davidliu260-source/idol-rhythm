@@ -51,7 +51,7 @@ export async function commitAiCandidate(
   const { isAdmin } = await getCurrentAdmin()
   if (!isAdmin) return { error: '未授權：需要管理員身份' }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return { error: 'Supabase 未設定' }
 
   const rawText = (payload.rawText ?? '').trim()

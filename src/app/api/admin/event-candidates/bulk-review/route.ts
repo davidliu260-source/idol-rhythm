@@ -39,7 +39,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<BulkRevie
     return NextResponse.json({ ok: false, error: 'action 必須是 approve 或 reject' }, { status: 400 })
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return NextResponse.json({ ok: false, error: 'Supabase 環境變數未設定' }, { status: 500 })
   }

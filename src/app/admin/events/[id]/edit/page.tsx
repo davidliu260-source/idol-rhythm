@@ -15,7 +15,7 @@ async function getIdolsForForm(): Promise<{
   idols: { id: string; name: string }[]
   idolsError: string | null
 }> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return {
       idols: [],
@@ -86,7 +86,7 @@ interface EventRow {
 }
 
 async function getEventForEdit(id: string): Promise<EventRow | null> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return null
 
   const { data, error } = await supabase
@@ -111,7 +111,7 @@ async function getEventForEdit(id: string): Promise<EventRow | null> {
 
 /** T35：售票階段另外查（不嵌在活動查詢裡），讀取失敗時只停用編輯器、不影響其他欄位。 */
 async function getTicketSalesForEdit(id: string): Promise<{ rows: EditEventFormProps['initial']['ticketSales']; error: string | null }> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return { rows: null, error: 'Supabase 環境變數未設定' }
   const { data, error } = await supabase
     .from('event_ticket_sales')

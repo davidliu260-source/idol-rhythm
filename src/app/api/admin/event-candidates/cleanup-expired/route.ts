@@ -29,7 +29,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: '未授權：需要管理員身份' }, { status: 401 })
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return NextResponse.json({ ok: false, error: 'Supabase 環境變數未設定' }, { status: 500 })
   }

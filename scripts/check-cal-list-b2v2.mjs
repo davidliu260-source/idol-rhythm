@@ -26,6 +26,20 @@ const check = (name, fn) => {
   console.log(`PASS ${name}`)
 }
 
+function isAwaitOnlyGetSupabaseServerClientFile(path, base) {
+  let baseSource
+  try {
+    baseSource = git('show', `${base}:${path}`)
+  } catch {
+    return false
+  }
+  const current = read(path)
+  if (baseSource === current) return true
+  const normalize = (s) => s.replace(/\bawait getSupabaseServerClient\(\)/g, 'getSupabaseServerClient()')
+  return normalize(baseSource) === normalize(current)
+    && current.includes('await getSupabaseServerClient()')
+}
+
 check('98 組定案 SVG 與 slug 一致，並核對前四組定案色', () => {
   const slugs = Object.keys(B2V2_IDOL_COLORS).sort()
   assert.equal(slugs.length, 98)
@@ -146,6 +160,9 @@ check('爬蟲、ICS、API、提醒排程、Supabase 與 Vercel 路徑維持分�
     ':(exclude)src/app/api/admin/sentry-test/route.ts']
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
     // ICS 台北時間：只放行組檔 buildIcs.ts（公開與私人訂閱共用），不是放寬整個 ics 目錄。
-  assert.equal(git('diff', '--name-only', base, '--', ...protectedPaths), '')
+  // Next 15 cookies() 改為 await：受保護路徑若有變更，只允許在 getSupabaseServerClient() 前加 await。
+  const changedProtected = git('diff', '--name-only', base, '--', ...protectedPaths).trim().split('\n').filter(Boolean)
+  const unexpected = changedProtected.filter((path) => !isAwaitOnlyGetSupabaseServerClientFile(path, base))
+  assert.equal(unexpected.join('\n'), '', `受保護路徑有非 await getSupabaseServerClient 的變更：${unexpected.join(', ')}`)
   assert.equal(git('ls-files', '--others', '--', ...protectedPaths), '')
 })

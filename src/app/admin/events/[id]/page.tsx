@@ -66,7 +66,7 @@ interface AdminEventDetail {
 // ── Data fetcher ──────────────────────────────────────────────────────────────
 
 async function getAdminEvent(id: string): Promise<AdminEventDetail | null> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return null
 
   const { data, error } = await supabase

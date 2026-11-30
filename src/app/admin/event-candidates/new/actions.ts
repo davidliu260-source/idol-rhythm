@@ -63,7 +63,7 @@ export async function createCandidate(
   const { isAdmin } = await getCurrentAdmin()
   if (!isAdmin) return { error: 'Unauthorized: active admin required' }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return { error: 'Supabase 未設定' }
 
   // ── Required fields ────────────────────────────────────────────────────────

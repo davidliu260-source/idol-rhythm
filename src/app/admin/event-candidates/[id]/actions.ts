@@ -51,7 +51,7 @@ export interface ResolveRecheckActionResult {
 export async function rejectCandidate(id: string): Promise<void> {
   await requireActiveAdmin()
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) throw new Error('Supabase 未設定')
 
   const { error } = await supabase
@@ -76,7 +76,7 @@ export async function generateCandidateChineseDisplay(
   try {
     await requireActiveAdmin()
 
-    const supabase = getSupabaseServerClient()
+    const supabase = await getSupabaseServerClient()
     if (!supabase) throw new Error('Supabase 未設定')
 
     const { data: candidate, error: fetchError } = await supabase
@@ -170,7 +170,7 @@ export async function markCandidateChineseReviewed(
   try {
     await requireActiveAdmin()
 
-    const supabase = getSupabaseServerClient()
+    const supabase = await getSupabaseServerClient()
     if (!supabase) throw new Error('Supabase 未設定')
 
     const { data: candidate, error: fetchError } = await supabase
@@ -232,7 +232,7 @@ export async function markCandidateChineseReviewed(
 export async function approveCandidate(id: string): Promise<void> {
   await requireActiveAdmin()
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) throw new Error('Supabase 未設定')
 
   // ── Step 1: fetch candidate ────────────────────────────────────────────────
@@ -403,7 +403,7 @@ export async function resolveRecheck(id: string): Promise<ResolveRecheckActionRe
   try {
     await requireActiveAdmin()
 
-    const supabase = getSupabaseServerClient()
+    const supabase = await getSupabaseServerClient()
     if (!supabase) throw new Error('Supabase 未設定')
 
     // Fetch candidate fields needed for sync and flag-clear

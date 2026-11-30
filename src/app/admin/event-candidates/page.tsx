@@ -32,7 +32,7 @@ interface Candidate {
 // ── Data fetcher ──────────────────────────────────────────────────────────────
 
 async function getCandidates(): Promise<{ candidates: Candidate[]; error: string | null }> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return { candidates: [], error: 'Supabase 環境變數未設定' }
   }

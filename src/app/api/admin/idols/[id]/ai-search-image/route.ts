@@ -52,7 +52,7 @@ export async function GET(
     )
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return NextResponse.json(
       { ok: false, error: 'Supabase 未設定，請檢查環境變數。' },

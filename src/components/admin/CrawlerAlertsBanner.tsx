@@ -10,7 +10,7 @@ import CrawlerAlertList from './CrawlerAlertList'
  * migration 072 尚未套用、或讀取失敗時整塊不顯示，不影響頁面其他部分。
  */
 export default async function CrawlerAlertsBanner() {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return null
 
   const health = await loadCrawlerHealth(supabase)

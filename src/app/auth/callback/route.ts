@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(authErrorPath('missing', next), request.url))
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return redirectToLogin(request, next, 'Supabase 未設定')
   }
