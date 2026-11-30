@@ -1,4 +1,4 @@
-// 網站文案改為涵蓋台灣與海外場次；公開列表不可再用國家篩掉海外場。
+// 網站文案改為點名台灣與亞洲場次；公開列表不可再用國家篩掉這些場次。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
@@ -7,7 +7,9 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   return nextResolve(specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier) ? `${specifier}.ts` : specifier, context)
 } })
 
-const { DEFAULT_TITLE, DEFAULT_DESCRIPTION, SITE_NAME, SITE_SCOPE_PHRASE, buildIdolMeta } = await import('../src/lib/seo/metadata.ts')
+const {
+  DEFAULT_TITLE, DEFAULT_DESCRIPTION, SITE_NAME, SITE_SCOPE_PHRASE, SITE_SCOPE_REGIONS, buildIdolMeta,
+} = await import('../src/lib/seo/metadata.ts')
 const { buildCityDirectory } = await import('../src/lib/cities.ts')
 const { listUpcomingEvents } = await import('../src/lib/upcomingEvents.ts')
 const { selectNextEvent } = await import('../src/lib/nextEventHero.ts')
@@ -15,28 +17,31 @@ const { selectNextEvent } = await import('../src/lib/nextEventHero.ts')
 const root = new URL('..', import.meta.url)
 const read = (rel) => readFileSync(new URL(rel, root), 'utf8')
 
+const REGIONS = '台灣、日本、韓國、香港、澳門、新加坡、馬來西亞、泰國、菲律賓'
+
 assert.equal(SITE_NAME, '星動時刻 Idol Rhythm')
-assert.equal(SITE_SCOPE_PHRASE, '韓流偶像行程｜台灣與海外場次')
-assert.equal(DEFAULT_TITLE, '星動時刻 Idol Rhythm｜韓流偶像行程｜台灣與海外場次')
-assert.match(DEFAULT_DESCRIPTION, /在台灣與海外的演唱會/)
-assert.doesNotMatch(DEFAULT_TITLE, /韓流偶像台灣行程/)
-assert.doesNotMatch(DEFAULT_DESCRIPTION, /在台灣的演唱會/)
+assert.equal(SITE_SCOPE_PHRASE, '韓流偶像行程｜台灣與亞洲場次')
+assert.equal(SITE_SCOPE_REGIONS, REGIONS)
+assert.equal(DEFAULT_TITLE, '星動時刻 Idol Rhythm｜韓流偶像行程｜台灣與亞洲場次')
+assert.match(DEFAULT_DESCRIPTION, new RegExp(`在${REGIONS}的演唱會`))
+assert.doesNotMatch(DEFAULT_TITLE, /韓流偶像台灣行程|台灣與海外場次/)
+assert.doesNotMatch(DEFAULT_DESCRIPTION, /在台灣的演唱會|在台灣與海外的演唱會/)
 
 const idolMeta = buildIdolMeta({ id: 'test-group', name: 'Test Group', koreanName: '테스트' }, 2)
-assert.equal(idolMeta.title, 'Test Group 台灣與海外演唱會・活動行程')
-assert.match(idolMeta.description, /在台灣與海外的演唱會/)
-assert.doesNotMatch(idolMeta.title, /Test Group 台灣演唱會/)
-assert.doesNotMatch(idolMeta.description, /在台灣的演唱會/)
+assert.equal(idolMeta.title, 'Test Group 台灣與亞洲演唱會・活動行程')
+assert.match(idolMeta.description, new RegExp(`在${REGIONS}的演唱會`))
+assert.doesNotMatch(idolMeta.title, /台灣與海外演唱會|Test Group 台灣演唱會/)
+assert.doesNotMatch(idolMeta.description, /在台灣的演唱會|在台灣與海外的演唱會/)
 
 const copyFiles = {
   'src/app/layout.tsx': [/DEFAULT_TITLE/, /DEFAULT_DESCRIPTION/],
-  'src/app/opengraph-image.tsx': [/星動時刻 Idol Rhythm｜韓流偶像行程｜台灣與海外場次/],
-  'src/app/_share/image.tsx': [/韓流偶像行程｜台灣與海外場次/],
-  'src/app/idols/[slug]/opengraph-image.tsx': [/偶像台灣與海外演唱會、活動行程分享預覽/, /台灣與海外演唱會・活動行程/],
-  'src/app/idols/page.tsx': [/各自在台灣與海外的演唱會/],
-  'src/app/schedule/page.tsx': [/在台灣、海外與線上的偶像演唱會/],
-  'src/app/cities/page.tsx': [/台灣與海外城市偶像活動/, /台灣與海外各地的偶像演唱會/],
-  'src/lib/legal.ts': [/方便你查台灣與海外場次/],
+  'src/app/opengraph-image.tsx': [/SITE_NAME/, /SITE_SCOPE_PHRASE/],
+  'src/app/_share/image.tsx': [/date: SITE_SCOPE_PHRASE/],
+  'src/app/idols/[slug]/opengraph-image.tsx': [/偶像台灣與亞洲演唱會、活動行程分享預覽/, /台灣與亞洲演唱會・活動行程/],
+  'src/app/idols/page.tsx': [new RegExp(`各自在${REGIONS}的演唱會`)],
+  'src/app/schedule/page.tsx': [new RegExp(`在${REGIONS}與線上的偶像演唱會`)],
+  'src/app/cities/page.tsx': [/台灣與亞洲城市偶像活動/, new RegExp(`${REGIONS}各地的偶像演唱會`)],
+  'src/lib/legal.ts': [new RegExp(`方便你查${REGIONS}等地的場次`)],
 }
 
 const banned = [
@@ -46,7 +51,14 @@ const banned = [
   '在台灣與線上的偶像演唱會',
   '台灣各城市偶像活動',
   '方便你查台灣及相關場次',
+  '方便你查台灣與海外場次',
   '偶像台灣演唱會與活動行程分享預覽',
+  '台灣與海外場次',
+  '台灣與海外城市偶像活動',
+  '台灣與海外演唱會',
+  '在台灣與海外的',
+  '在台灣、海外與線上',
+  '台灣與海外各地',
 ]
 
 for (const [rel, patterns] of Object.entries(copyFiles)) {
@@ -117,5 +129,5 @@ for (const rel of [
   assert.doesNotMatch(withoutComments, /\bcookies\s*\(/)
 }
 
-console.log('PASS 文案已涵蓋台灣與海外；公開列表不會只留台灣場')
+console.log('PASS 文案已點名台灣與亞洲場次；公開列表不會只留台灣場')
 console.log('OK 範圍文案與列表檢查全部通過')

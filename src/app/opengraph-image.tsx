@@ -1,7 +1,8 @@
 import { shareImage } from './_share/image'
+import { SITE_NAME, SITE_SCOPE_PHRASE } from '@/lib/seo/metadata'
 
 export const runtime = 'nodejs'
-export const alt = '星動時刻 Idol Rhythm｜韓流偶像行程｜台灣與海外場次'
+export const alt = `${SITE_NAME}｜${SITE_SCOPE_PHRASE}`
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 

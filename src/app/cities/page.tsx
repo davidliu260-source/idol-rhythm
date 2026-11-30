@@ -13,7 +13,7 @@ import { taipeiToday } from '@/lib/taipeiDate'
 // 與 #253 首頁、行事曆相同：ISR 5 分鐘。不可使用 cookies()／headers()／登入資料。
 export const revalidate = 300
 
-export const metadata = pageMetadata('/cities', '台灣與海外城市偶像活動', '依城市瀏覽台灣與海外各地的偶像演唱會、見面會與官方活動，掌握目前未結束的公開場次。資料整理自官方與可信媒體等公開來源，活動時間及地點以主辦公告為準。')
+export const metadata = pageMetadata('/cities', '台灣與亞洲城市偶像活動', '依城市瀏覽台灣、日本、韓國、香港、澳門、新加坡、馬來西亞、泰國、菲律賓各地的偶像演唱會、見面會與官方活動，掌握目前未結束的公開場次。資料整理自官方與可信媒體等公開來源，活動時間及地點以主辦公告為準。')
 
 export default async function CitiesPage() {
   const events = await getPublishedEvents({ throwOnQueryError: true })
