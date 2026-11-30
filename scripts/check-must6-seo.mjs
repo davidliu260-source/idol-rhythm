@@ -112,7 +112,8 @@ test('動態 metadata 包含專屬標題、台北日期、摘要、canonical 與
     assert.equal(metadata.twitter.card, 'summary_large_image')
     assert.equal(new URL(metadata.openGraph.images[0].url, SITE_URL).origin, SITE_URL)
   }
-  assert.match(idolMeta.title, /Test Group.*台灣.*演唱會/)
+  assert.match(idolMeta.title, /Test Group.*台灣與亞洲.*演唱會/)
+  assert.match(idolMeta.description, /在台灣、日本、韓國、香港、澳門、新加坡、馬來西亞、泰國、菲律賓的演唱會/)
   assert.match(idolMeta.description, /테스트.*3 場未結束活動/)
   assert.match(idolMeta.description, /活動日期及場地以主辦公告為準。$/)
   assert.match(buildIdolMeta({ ...idol, koreanName: '' }, 0).description, /目前沒有公開場次/)
@@ -153,7 +154,7 @@ test('分享圖路由提供 1200×630 PNG，使用本地授權字型與幾何圖
   for (const route of ['', 'idols/[slug]/', 'events/[id]/']) {
     const og = read(`src/app/${route}opengraph-image.tsx`)
     assert.match(og, /size = \{ width: 1200, height: 630 \}/)
-    assert.match(og, /export const alt = '.+'/)
+    assert.match(og, /export const alt = (?:'[^']+'|`[^`]+`)/)
     assert.match(og, /contentType = 'image\/png'/)
     assert.doesNotMatch(og, /avatarUrl|idol-marks|<img|https?:\/\//i)
     assert.match(read(`src/app/${route}twitter-image.tsx`), /from '.\/opengraph-image'/)

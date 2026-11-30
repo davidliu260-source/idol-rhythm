@@ -31,8 +31,12 @@ export function getSiteUrl(raw: string | undefined = process.env.NEXT_PUBLIC_SIT
 
 export const SITE_URL = getSiteUrl()
 export const SITE_NAME = '星動時刻 Idol Rhythm'
-export const DEFAULT_TITLE = `${SITE_NAME}｜韓流偶像台灣行程`
-export const DEFAULT_DESCRIPTION = '整理韓流偶像在台灣的演唱會、見面會、售票與官方活動行程，方便查閱近期公開場次。資料來自官方與可信媒體等公開資訊，活動日期、場地及入場資訊以主辦公告為準。'
+/** 短標題用（分頁標題、OG 標題）：完整國名寫在說明裡。 */
+export const SITE_SCOPE_PHRASE = '韓流偶像行程｜台灣與亞洲場次'
+/** 說明裡點名的國家／地區（粉絲常去看演出的範圍）。 */
+export const SITE_SCOPE_REGIONS = '台灣、日本、韓國、香港、澳門、新加坡、馬來西亞、泰國、菲律賓'
+export const DEFAULT_TITLE = `${SITE_NAME}｜${SITE_SCOPE_PHRASE}`
+export const DEFAULT_DESCRIPTION = `整理韓流偶像在${SITE_SCOPE_REGIONS}的演唱會、見面會、售票與官方活動行程，方便查閱近期公開場次。資料來自官方與可信媒體等公開資訊，活動日期、場地及入場資訊以主辦公告為準。`
 
 const ORGANIZER_NOTICE = '以主辦公告為準。'
 
@@ -81,8 +85,8 @@ export function buildIdolMeta(idol: Pick<Idol, 'name' | 'koreanName' | 'id'>, up
   const count = upcomingCount > 0 ? `目前有 ${upcomingCount} 場未結束活動` : '目前沒有公開場次'
   return pageMetadata(
     `/idols/${encodeURIComponent(idol.id)}`,
-    `${idol.name} 台灣演唱會・活動行程`,
-    descriptionWithNotice(`${truncateText(name, 48)}在台灣的演唱會、見面會、售票與官方活動行程，${count}。資料整理自官方與可信媒體等公開資訊`, '活動日期及場地'),
+    `${idol.name} 台灣與亞洲演唱會・活動行程`,
+    descriptionWithNotice(`${truncateText(name, 48)}在${SITE_SCOPE_REGIONS}的演唱會與活動行程，${count}`, '活動日期及場地'),
     `/idols/${encodeURIComponent(idol.id)}`,
   )
 }

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ImageResponse } from 'next/og'
-import { truncateText } from '../../lib/seo/metadata'
+import { SITE_SCOPE_PHRASE, truncateText } from '../../lib/seo/metadata'
 import { truncateShareTitle } from './title'
 
 type ShareCard = {
@@ -21,7 +21,7 @@ export const dynamicShareImageHeaders = {
 const brandCard: ShareCard = {
   title: '星動時刻',
   subtitle: 'Idol Rhythm',
-  date: '韓流偶像台灣行程',
+  date: SITE_SCOPE_PHRASE,
   accent: '#F36FB9',
 }
 
