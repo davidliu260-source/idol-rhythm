@@ -65,6 +65,16 @@ await check('場館只看 venue_name；location 是城市時不當場館；開�
   assert.deepEqual(result.map((r) => [r.idol.id, r.reason]), [['en', '12 月同在臺北小巨蛋']])
 })
 
+await check('對到已知場館時用場館城市：自己在小巨蛋（city 填 Taipei）、對方不認得的場館在台北同月 → 同城市同月', () => {
+  const me = idol('me', { agency: 'A', category: null })
+  const idols = [me, idol('o', { agency: 'B', category: null })]
+  const events = [
+    ev('me', '2026-12-21', { venueName: '臺北小巨蛋', city: 'Taipei' }),
+    ev('o', '2026-12-10', { venueName: 'Legacy Taipei', city: '台北' }),
+  ]
+  assert.deepEqual(rel.pickRelatedIdols({ idol: me, idols, events, now: NOW }).map((r) => r.reason), ['12 月同在台北'])
+})
+
 await check('進行中的跨月活動用今天的月份', () => {
   const me = idol('me', { agency: 'A', category: null })
   const idols = [me, idol('o', { agency: 'B', category: null })]

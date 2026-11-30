@@ -51,7 +51,7 @@ export default async function RelatedIdolsSection({ slug }: { slug: string }) {
         })}
       </ul>
       <p className="mt-3 text-[11px] leading-5 text-white/56">
-        依同公司、未來 90 天同場館或同城市同月份演出、同分類推薦。
+        依同公司或同集團、未來 90 天同場館或同城市同月份演出、同分類推薦。
       </p>
     </section>
   )
