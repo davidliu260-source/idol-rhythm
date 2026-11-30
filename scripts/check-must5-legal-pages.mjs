@@ -18,6 +18,7 @@ const {
 } = await import('../src/lib/legal.ts')
 const { getSiteUrl, SITE_URL, pageMetadata } = await import('../src/lib/seo/metadata.ts')
 const { buildSitemapEntries } = await import('../src/lib/seo/sitemap.ts')
+const { TAIWAN_CITIES } = await import('../src/lib/cities.ts')
 const { renderLegalMarkdown } = await import('../src/lib/legalMarkdown.ts')
 
 const root = new URL('../', import.meta.url)
@@ -33,7 +34,8 @@ test('三條法律路徑都在 sitemap，而且用 getSiteUrl() 組成絕對網�
     assert.equal(new URL(path, getSiteUrl()).href, new URL(path, SITE_URL).href)
     assert.ok(urls.includes(new URL(path, SITE_URL).href), `${path} 不在 sitemap`)
   }
-  assert.equal(entries.length, 7)
+  // 沒有偶像與活動時，sitemap 仍有固定頁（含三條法律頁）與全部標準台灣城市。
+  assert.equal(entries.length, 7 + TAIWAN_CITIES.length)
   assert.equal(new Set(urls).size, urls.length)
 })
 

@@ -23,7 +23,11 @@ export function buildSitemapEntries({ idols, events, now }: {
 
   const currentEvents = listCurrentEvents(events, now).filter(event => event.status !== 'cancelled')
   const { taiwanCities, otherCities } = buildCityDirectory(currentEvents, now)
-  for (const city of [...taiwanCities, ...otherCities]) {
+  // 標準台灣城市即使目前沒有場次也收進 sitemap，方便搜尋引擎找到空狀態頁。
+  // 海外城市仍只在有未結束場次時收錄。空城市沒有可靠的內容更新日期，
+  // 因此不加 lastModified／priority，與其他城市頁一致。
+  for (const city of taiwanCities) add(cityHref(city.name))
+  for (const city of otherCities) {
     if (city.count > 0) add(cityHref(city.name))
   }
 
