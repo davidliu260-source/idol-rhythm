@@ -24,6 +24,8 @@ import StaleDayGuard from '@/components/StaleDayGuard'
 import { getActiveIdols } from '@/lib/supabase/events'
 import { taipeiToday } from '@/lib/taipeiDate'
 import clsx from 'clsx'
+import IdolCover from './IdolCover'
+import RelatedIdolsSection from './RelatedIdolsSection'
 
 // 與 #253 相同：ISR 5 分鐘。追蹤與訂閱按鈕是 client 元件，伺服器不讀 cookies／登入資料。
 export const revalidate = 300
@@ -72,14 +74,9 @@ export default async function IdolDetailPage({ params }: IdolPageProps) {
         </Link>
 
         <section className={clsx(PAGE_HERO_SHELL, 'px-5 py-5')}>
-          <div
-            className="pointer-events-none absolute inset-y-6 left-5 w-1 rounded-full opacity-95"
-            style={{
-              background: `linear-gradient(180deg, ${resolveIdolColor({ slug: idol.id, color: idol.color, name: idol.name })}, rgba(255,255,255,0.38))`,
-            }}
-          />
+          <IdolCover slug={idol.id} name={idol.name} color={idol.color} />
 
-          <div className="relative pl-4">
+          <div className="relative">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-white/34">
@@ -206,6 +203,8 @@ export default async function IdolDetailPage({ params }: IdolPageProps) {
             </div>
           )}
         </section>
+
+        <RelatedIdolsSection slug={idol.id} />
       </div>
     </div>
   )
