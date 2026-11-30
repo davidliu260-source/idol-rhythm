@@ -194,10 +194,14 @@ function useFavorites(
     let cancelled = false
     setIsCloudLoading(true)
 
-    supabase
-      .from('saved_events')
-      .select('event_id')
-      .eq('user_id', user.id)
+    // Supabase builders are PromiseLike (have then, not catch). Wrap so a
+    // rejected query does not become an unhandled rejection.
+    void Promise.resolve(
+      supabase
+        .from('saved_events')
+        .select('event_id')
+        .eq('user_id', user.id),
+    )
       .then(({ data, error }) => {
         if (cancelled) return
         if (error) {
@@ -207,6 +211,13 @@ function useFavorites(
         } else if (data) {
           setCloudIds(data.map((row) => row.event_id as string))
         }
+        setIsCloudLoading(false)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        // Promise rejected (network / unexpected throw). Keep current ids so
+        // the heart UI does not flicker empty; just stop the loading state.
+        console.error('Failed to load saved_events:', err)
         setIsCloudLoading(false)
       })
 
@@ -593,34 +604,42 @@ function useFollowing(
       // read; the underlying DB row is preserved.
       supabase.from('idols').select('id, slug').eq('is_active', true),
       supabase.from('user_follows').select('idol_id').eq('user_id', user.id),
-    ]).then(([idolsRes, followsRes]) => {
-      if (cancelled) return
+    ])
+      .then(([idolsRes, followsRes]) => {
+        if (cancelled) return
 
-      if (idolsRes.error) {
-        console.error('Failed to load idols slug map:', idolsRes.error)
-      }
-      if (followsRes.error) {
-        console.error('Failed to load user_follows:', followsRes.error)
-      }
+        if (idolsRes.error) {
+          console.error('Failed to load idols slug map:', idolsRes.error)
+        }
+        if (followsRes.error) {
+          console.error('Failed to load user_follows:', followsRes.error)
+        }
 
-      const idols = (idolsRes.data ?? []) as Array<{ id: string; slug: string }>
-      const slugMap: Record<string, string> = {} // slug → uuid
-      const uuidMap: Record<string, string> = {} // uuid → slug
-      for (const i of idols) {
-        slugMap[i.slug] = i.id
-        uuidMap[i.id] = i.slug
-      }
+        const idols = (idolsRes.data ?? []) as Array<{ id: string; slug: string }>
+        const slugMap: Record<string, string> = {} // slug → uuid
+        const uuidMap: Record<string, string> = {} // uuid → slug
+        for (const i of idols) {
+          slugMap[i.slug] = i.id
+          uuidMap[i.id] = i.slug
+        }
 
-      const followRows = (followsRes.data ?? []) as Array<{ idol_id: string }>
-      const slugs = followRows
-        .map((r) => uuidMap[r.idol_id])
-        // Drop rows whose UUID isn't in the active idols map.
-        .filter((s): s is string => Boolean(s))
+        const followRows = (followsRes.data ?? []) as Array<{ idol_id: string }>
+        const slugs = followRows
+          .map((r) => uuidMap[r.idol_id])
+          // Drop rows whose UUID isn't in the active idols map.
+          .filter((s): s is string => Boolean(s))
 
-      setSlugToUuid(slugMap)
-      setCloudSlugs(slugs)
-      setIsCloudLoading(false)
-    })
+        setSlugToUuid(slugMap)
+        setCloudSlugs(slugs)
+        setIsCloudLoading(false)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        // Promise rejected (network / unexpected throw). Keep current slugs
+        // and mapping so the follow UI does not flicker empty.
+        console.error('Failed to load idols / user_follows:', err)
+        setIsCloudLoading(false)
+      })
 
     return () => {
       cancelled = true
