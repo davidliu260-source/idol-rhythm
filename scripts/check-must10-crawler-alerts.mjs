@@ -875,6 +875,7 @@ test('既有狀態寫入維持 migration 020 的四欄；fetched 由各呼叫端
 test('migration：本張只新增 072（073 已在 main）；072 維持 authenticated 不能 INSERT 提醒', () => {
   // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
   const readdirSync = (dir) => listMigrationsForUserFollows(dir).filter((name) => name !== '077_user_follows_insert_columns.sql')
+    .filter((name) => name !== '079_fan_stats_refollow_dedupe.sql') // 熱度防刷（取消再追蹤不算近 30 天新增）只放行 migration 079（內容由 check-fan-stats-refollow-dedupe.mjs 鎖住；另寫一段、不改 075／076／077／078 的放行行）
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（075 另由 check-idol-fan-stats.mjs 鎖住，這裡不算進最大編號）
   // 藝人主頁豐富化 PR 5（成員資料）只放行 migration 076（076 另由 check-idol-members.mjs 鎖住，這裡不算進最大編號）
   const numbers = readdirSync(new URL('supabase/migrations/', root)).filter(name => name !== '075_idol_fan_stats.sql' && name !== '076_idol_members.sql').map(name => Number(name.match(/^\d+/)?.[0] ?? 0))

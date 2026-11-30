@@ -206,6 +206,8 @@ test('069 grants only the reason column and protected paths match the branch poi
     ':(exclude)src/app/api/ics/idols', ':(exclude)src/lib/ics/publicIcsCache.ts', ':(exclude)src/lib/ics/feedLookback.ts', ':(exclude)src/lib/ics/supabaseFeedStore.ts', ':(exclude)src/lib/ics/buildIcs.ts',
     // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
     ':(exclude)supabase/migrations/077_user_follows_insert_columns.sql',
+    // 熱度防刷（取消再追蹤不算近 30 天新增）只放行 migration 079（內容由 check-fan-stats-refollow-dedupe.mjs 鎖住；另寫一段、不改 075／076／077／078 的放行行）
+    ':(exclude)supabase/migrations/079_fan_stats_refollow_dedupe.sql',
     // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
     ':(exclude)supabase/migrations/075_idol_fan_stats.sql',
     // MUST #10（爬蟲故障提醒）只放行：健康模組、狀態寫入、各 fetcher 傳入本輪筆數

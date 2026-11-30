@@ -205,6 +205,8 @@ test('既有 getCurrentAdmin 與 middleware 行為沒改；沒有對公開頁加
   const untracked = git('ls-files', '--others', '--exclude-standard').trim().split('\n').filter(Boolean)
   // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
   for (const list of [changed, untracked]) list.splice(0, list.length, ...list.filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql'))
+  // 熱度防刷（取消再追蹤不算近 30 天新增）只放行 migration 079（內容由 check-fan-stats-refollow-dedupe.mjs 鎖住；另寫一段、不改 075／076／077／078 的放行行）
+  for (const list of [changed, untracked]) list.splice(0, list.length, ...list.filter((p) => p !== 'supabase/migrations/079_fan_stats_refollow_dedupe.sql'))
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（寫在這裡、不動下面的禁止清單，和 PR 3 的放行互不衝突）
   const all = [...changed, ...untracked].filter((p) => p !== 'supabase/migrations/075_idol_fan_stats.sql')
   const forbidden = all.filter((p) =>
