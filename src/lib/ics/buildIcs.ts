@@ -1,6 +1,7 @@
 import type { Event } from '@/lib/types'
 import { formatIcsLocation } from '../eventLocation'
 import { regionByCode, regionByCountryName } from '../regions'
+import { UTC_PLUS_8_COUNTRY_CODES } from '../timeZones'
 
 function escapeText(value: string): string {
   return value
@@ -70,12 +71,13 @@ export function parseIcsClock(time?: string | null): IcsClock | null {
   return { hour: Number(match[1]), minute: Number(match[2]), second: Number(match[3] ?? 0) }
 }
 
-/** 事件時間欄是場地當地鐘點。只有 UTC+8 且無夏令時間的地區，才標成台北時區。 */
-const TAIPEI_ZONE_COUNTRY_CODES = new Set(['TW', 'HK', 'MO', 'SG', 'MY', 'PH'])
-
+/**
+ * 事件時間欄是場地當地鐘點。只有 UTC+8 且無夏令時間的地區，才標成台北時區。
+ * 哪些地區是 UTC+8 由 src/lib/timeZones.ts 的同一張表決定（日韓 +9、泰國 +7 → 改當全天）。
+ */
 export function usesTaipeiTimeZone(event: { countryCode?: string | null; country?: string | null }): boolean {
   const region = regionByCode(event.countryCode) ?? regionByCountryName(event.country)
-  return region !== null && TAIPEI_ZONE_COUNTRY_CODES.has(region.code)
+  return region !== null && UTC_PLUS_8_COUNTRY_CODES.has(region.code)
 }
 
 function formatDateTime(date: string, clock: IcsClock): string {
