@@ -17,7 +17,8 @@ import IdolAvatar from '@/components/IdolAvatar'
 import EventCard from '@/components/EventCard'
 import { PAGE_HERO_SHELL } from '@/app/schedule/scheduleTheme'
 import { buildIdolMeta } from '@/lib/seo/metadata'
-import { getIdolDetail } from './data'
+import { getIdolDetail, getIdolPastEventsForPage } from './data'
+import PastEventsSection from './PastEventsSection'
 import FollowIdolButton from './FollowIdolButton'
 import SubscribeCalendarButton from './SubscribeCalendarButton'
 import StaleDayGuard from '@/components/StaleDayGuard'
@@ -48,7 +49,7 @@ export async function generateMetadata({ params }: IdolPageProps): Promise<Metad
 
 export default async function IdolDetailPage({ params }: IdolPageProps) {
   const { slug } = await params
-  const detail = await loadIdolDetail(slug)
+  const [detail, pastEvents] = await Promise.all([loadIdolDetail(slug), getIdolPastEventsForPage(slug)])
   // Next.js 15 呼叫 notFound 時，第一口 HTML 會是空的錯誤殼，要等 JS 才畫出 404。
   // 改為直接輸出與全站相同的「找不到頁面」畫面，讓無 JS 也能看到。
   if (!detail) return <NotFoundScreen />
@@ -206,6 +207,8 @@ export default async function IdolDetailPage({ params }: IdolPageProps) {
             </div>
           )}
         </section>
+
+        <PastEventsSection events={pastEvents} idolName={idol.name} />
       </div>
     </div>
   )
