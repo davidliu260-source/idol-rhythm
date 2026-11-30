@@ -278,7 +278,8 @@ test('測試文案清楚；sitemap 不含後台或此路由；沒動 crons／mig
     p === 'vercel.json' ||
     p === 'package.json' ||
     p === 'package-lock.json' ||
-    p.startsWith('supabase/migrations/') ||
+    // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
+    (p.startsWith('supabase/migrations/') && p !== 'supabase/migrations/074_idol_social_links.sql') ||
     p === 'src/middleware.ts' ||
     p.startsWith('src/app/api/cron/') ||
     /(^|\/)\.env/.test(p)
