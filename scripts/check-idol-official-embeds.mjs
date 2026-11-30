@@ -379,7 +379,7 @@ await check('點了才載入：伺服器元件與點擊前不輸出任何第三�
   const card = stripComments(read('src/app/idols/[slug]/OfficialEmbedCard.tsx'))
   assert.match(card, /^'use client'/)
   assert.match(card, /useState<Status>\('idle'\)/)
-  const idleStart = card.indexOf("if (status === 'idle') {")
+  const idleStart = card.indexOf("if (status === 'idle' || !canLoad) {")
   const iframeAt = card.indexOf('<iframe')
   assert.ok(idleStart > 0 && iframeAt > idleStart, 'idle 畫面要在 iframe 之前 return')
   const idleBlock = card.slice(idleStart, card.indexOf('\n  }\n', idleStart))
@@ -400,6 +400,10 @@ await check('點了才載入：伺服器元件與點擊前不輸出任何第三�
   assert.match(handler, /readEmbedHeight\(platform, event\.data\)/)
   assert.match(card, /window\.removeEventListener\('message', onMessage\)/)
   assert.match(card, /EMBED_SLOW_MS = 10_000/)
+  // X 嵌入可一鍵暫停：關掉時 X 卡片只有連結、沒有載入按鈕
+  assert.match(read('src/lib/idolEmbeds.ts'), /export const X_INLINE_EMBED = (true|false)\n/)
+  assert.match(card, /const canLoad = platform !== 'x' \|\| X_INLINE_EMBED/)
+  assert.match(idleBlock, /\{canLoad && \(\s*<button/)
   assert.match(card, /referrerPolicy="strict-origin-when-cross-origin"/)
 })
 

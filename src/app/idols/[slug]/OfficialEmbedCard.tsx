@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Play } from 'lucide-react'
-import { readEmbedHeight, type EmbedTarget } from '@/lib/idolEmbeds'
+import { X_INLINE_EMBED, readEmbedHeight, type EmbedTarget } from '@/lib/idolEmbeds'
 
 type Status = 'idle' | 'loading' | 'ready' | 'slow'
 
@@ -74,22 +74,29 @@ export default function OfficialEmbedCard({
     </a>
   )
 
-  if (status === 'idle') {
+  // X 嵌入暫停時（X_INLINE_EMBED = false）只給連結，不提供載入按鈕
+  const canLoad = platform !== 'x' || X_INLINE_EMBED
+
+  if (status === 'idle' || !canLoad) {
     return (
       <div className="rounded-2xl border border-white/10 bg-black/20 p-4" style={{ borderLeftColor: accentColor, borderLeftWidth: 4 }}>
         <p className="text-sm font-semibold text-white/90">{idolName} 的 {platformLabel} 貼文</p>
-        <p className="mt-1 text-xs leading-relaxed text-white/55">
-          點了才會向 {platformLabel} 載入，載入後 {platformLabel} 可能會設定 cookie 或記錄你看過這則貼文。
-        </p>
+        {canLoad && (
+          <p className="mt-1 text-xs leading-relaxed text-white/55">
+            點了才會向 {platformLabel} 載入，載入後 {platformLabel} 可能會設定 cookie 或記錄你看過這則貼文。
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setStatus('loading')}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.08] px-4 text-sm font-semibold text-white hover:bg-white/[0.14]"
-          >
-            <Play aria-hidden="true" className="h-4 w-4" />
-            載入 {platformLabel} 貼文
-          </button>
+          {canLoad && (
+            <button
+              type="button"
+              onClick={() => setStatus('loading')}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.08] px-4 text-sm font-semibold text-white hover:bg-white/[0.14]"
+            >
+              <Play aria-hidden="true" className="h-4 w-4" />
+              載入 {platformLabel} 貼文
+            </button>
+          )}
           {openLink}
         </div>
       </div>
@@ -119,7 +126,7 @@ export default function OfficialEmbedCard({
           ref={frameRef}
           src={target.src}
           title={`${idolName} 的 ${platformLabel} 貼文`}
-          className="w-full max-w-[550px] rounded-xl border-0 bg-white"
+          className={`w-full max-w-[550px] rounded-xl border-0 ${platform === 'x' ? 'bg-black' : 'bg-white'}`}
           style={{ height: height ?? DEFAULT_HEIGHT[platform] }}
           sandbox={FRAME_SANDBOX}
           referrerPolicy="strict-origin-when-cross-origin"

@@ -199,6 +199,12 @@ export interface EmbedTarget {
   openUrl: string
 }
 
+/**
+ * X 是否在站內顯示嵌入框。X 的嵌入頁（platform.twitter.com/embed/Tweet.html）是官方 widgets.js 自己產生的 iframe 網址，
+ * 但 X 沒有把它寫成公開文件；若實測顯示不出來或 X 改了網址，把這裡改成 false：X 卡片就只留「到 X 看這則」連結（後台照樣可存網址）。
+ */
+export const X_INLINE_EMBED = true
+
 export const EMBED_ORIGINS = {
   youtube: 'https://www.youtube-nocookie.com',
   instagram: 'https://www.instagram.com',
