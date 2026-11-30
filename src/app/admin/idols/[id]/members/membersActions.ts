@@ -18,18 +18,21 @@ function describeError(error: { code?: string | null; message?: string | null })
 }
 
 /** 先確認是 admin、id 格式正確，並從資料庫讀 slug（刷新前台用，不信任前端）。 */
-async function prepare(idolId: unknown, memberId?: unknown) {
+type ServerClient = NonNullable<Awaited<ReturnType<typeof getSupabaseServerClient>>>
+type Prepared = { error: string } | { supabase: ServerClient; slug: string }
+
+async function prepare(idolId: unknown, memberId?: unknown): Promise<Prepared> {
   const { isAdmin } = await getCurrentAdmin()
-  if (!isAdmin) return { error: '需要管理員身份才能編輯成員。' } as const
-  if (typeof idolId !== 'string' || !UUID_RE.test(idolId)) return { error: '藝人 id 格式不對。' } as const
+  if (!isAdmin) return { error: '需要管理員身份才能編輯成員。' }
+  if (typeof idolId !== 'string' || !UUID_RE.test(idolId)) return { error: '藝人 id 格式不對。' }
   if (memberId !== undefined && (typeof memberId !== 'string' || !UUID_RE.test(memberId))) {
-    return { error: '成員 id 格式不對。' } as const
+    return { error: '成員 id 格式不對。' }
   }
   const supabase = await getSupabaseServerClient()
-  if (!supabase) return { error: 'Supabase 未設定，請檢查環境變數。' } as const
+  if (!supabase) return { error: 'Supabase 未設定，請檢查環境變數。' }
   const { data: idol, error } = await supabase.from('idols').select('slug').eq('id', idolId).maybeSingle<{ slug: string }>()
-  if (error || !idol) return { error: '找不到這位藝人，或沒有權限。' } as const
-  return { supabase, slug: idol.slug } as const
+  if (error || !idol) return { error: '找不到這位藝人，或沒有權限。' }
+  return { supabase, slug: idol.slug }
 }
 
 function refresh(idolId: string, slug: string) {
