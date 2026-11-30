@@ -161,7 +161,7 @@ await check('後台：存檔要 admin、只改 4 欄、主表單與 updateIdol �
   assert.match(action, /update\[platform\.column\] = result\.value/)
   assert.match(action, /\.eq\('id', idolId\)\.select\('slug'\)/, '要確認真的更新到一列，並用資料庫的 slug 刷新前台')
   assert.match(action, /if \(!slug\) return \{ error/)
-  assert.doesNotMatch(action, /slug: string,\n/, '不收前端傳來的 slug')
+  assert.match(action, /updateIdolSocialLinks\(\s*idolId: string,\s*values: SocialLinksFormValues,?\s*\)/, '不收前端傳來的 slug')
   assert.match(action, /normalizeSocialUrl\(platform\.key/)
   const form = read('src/app/admin/idols/[id]/edit/EditIdolSocialLinksForm.tsx')
   assert.match(form, /請先在 Supabase SQL Editor 貼上 migration 074/)

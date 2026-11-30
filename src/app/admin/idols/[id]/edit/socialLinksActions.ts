@@ -21,7 +21,10 @@ export async function updateIdolSocialLinks(
   const supabase = await getSupabaseServerClient()
   if (!supabase) return { error: 'Supabase 未設定，請檢查環境變數。' }
 
-  if (typeof idolId !== 'string' || !idolId || !values || typeof values !== 'object') {
+  if (
+    typeof idolId !== 'string' || !idolId || !values || typeof values !== 'object' || Array.isArray(values)
+    || SOCIAL_PLATFORMS.some((p) => !(p.key in values))
+  ) {
     return { error: '資料格式不對，請重新整理後再試。' }
   }
 
