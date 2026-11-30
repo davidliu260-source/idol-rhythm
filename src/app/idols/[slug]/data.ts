@@ -1,5 +1,6 @@
 import { cache } from 'react'
-import { getIdolBySlug, getPublishedEvents } from '@/lib/supabase/events'
+import { getIdolBySlug, getIdolPastEvents, getPublishedEvents } from '@/lib/supabase/events'
+import { sortPastEvents } from '@/lib/idolPastEvents'
 import { listCurrentEvents } from '@/lib/upcomingEvents'
 
 type IdolDetailOptions = boolean | { throwOnError?: boolean; throwOnQueryError?: boolean }
@@ -23,3 +24,10 @@ export const getIdolDetail = cache(async (slug: string, options: IdolDetailOptio
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
   return { idol, upcoming }
 })
+
+/**
+ * 藝人頁「過去的活動」：一年內已結束、最多 50 場，結束日新到舊。
+ * 和 getIdolDetail 分開，分享圖（opengraph-image）不用多查一次。讀取失敗回空陣列，區塊就不顯示。
+ */
+export const getIdolPastEventsForPage = cache(async (slug: string) =>
+  sortPastEvents(await getIdolPastEvents(slug)))

@@ -11,7 +11,7 @@ assert.deepEqual(PUBLIC_TRUST_LEVELS,['official','media','aggregator']);assert.d
 for(const fn of [getPublicTrustLabel,getTrustLabel,getTrustBadgeLabel]){assert.equal(fn('aggregator'),'非官方整理');assert.equal(fn('pending'),null)}
 assert.equal(SOURCE_CONFIG.aggregator.label,'非官方整理');assert.equal(SOURCE_CONFIG.pending.label,'待確認')
 const source=f=>readFileSync(f,'utf8')
-assert.equal([...source('src/lib/supabase/events.ts').matchAll(/\.in\('trust_level', \[\.\.\.PUBLIC_TRUST_LEVELS\]\)/g)].length,2)
+assert.equal([...source('src/lib/supabase/events.ts').matchAll(/\.in\('trust_level', \[\.\.\.PUBLIC_TRUST_LEVELS\]\)/g)].length,3)
 assert.match(source('src/app/api/ics/idols/[slug]/route.ts'),/CALENDAR_NOTIFY_TRUST_LEVELS\.(?:includes|some)/)
 for(const f of ['src/app/api/cron/dispatch-new-event-notifications/route.ts','src/lib/reminderDispatch.ts']){assert.match(source(f),/\['official', 'media'\]/);assert.ok(!source(f).includes("'aggregator'"))}
 assert.ok(!source('src/app/events/[id]/page.tsx').includes("=== 'official' ? '官方確認' : '媒體確認'"))

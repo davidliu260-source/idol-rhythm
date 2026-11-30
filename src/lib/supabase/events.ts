@@ -3,7 +3,7 @@ import { findOfficialNoticeUrl } from '../officialNotice'
 import type { Event, EventType, EventSubType, EventStatus, EventSource, TrustLevel, SourceType, Idol, GenderType, IdolCategory, GroupOrSolo } from '../types'
 import { getSupabaseClient } from './client'
 import { rowToTicketSale, sortTicketSales, type TicketSale, type TicketSaleRow } from '../ticketSales'
-import { addDaysToKey, taipeiToday } from '../taipeiDate'
+import { addDaysToKey, isEventEnded, taipeiToday } from '../taipeiDate'
 
 // ── Supabase row shapes (snake_case, mirrors the DB schema) ───────────────────
 
@@ -280,6 +280,90 @@ export async function getPublishedEvents({
     const starts = saleStarts.get(row.id)
     return starts?.length ? { ...event, ticketSaleStartsAt: starts } : event
   })
+}
+
+/** 藝人頁「過去的活動」：往前看幾天（台北今天往前算）。Dave 11/30 核准：1 年。 */
+export const IDOL_PAST_EVENTS_LOOKBACK_DAYS = 365
+/** 藝人頁「過去的活動」：最多幾場。Dave 11/30 核准：50 場。 */
+export const IDOL_PAST_EVENTS_LIMIT = 50
+
+/**
+ * 「已結束、而且在 [fromKey, beforeKey) 之間結束」的條件（PostgREST or 語法）。
+ * 結束日和前台 isEventEnded 一致：end_date ?? start_date ?? date。
+ * beforeKey 傳台北今天 → 今天才結束（或還在進行）的活動不算過去。
+ */
+export function buildPastEventsDateFilter(fromKey: string, beforeKey: string): string {
+  for (const key of [fromKey, beforeKey]) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) throw new Error('Invalid date key')
+  }
+  return [
+    `and(end_date.not.is.null,end_date.gte.${fromKey},end_date.lt.${beforeKey})`,
+    `and(end_date.is.null,start_date.not.is.null,start_date.gte.${fromKey},start_date.lt.${beforeKey})`,
+    `and(end_date.is.null,start_date.is.null,date.gte.${fromKey},date.lt.${beforeKey})`,
+  ].join(',')
+}
+
+export interface IdolPastEventsOptions {
+  lookbackDays?: number
+  limit?: number
+  /** 測試用。 */
+  now?: Date
+}
+
+/**
+ * 藝人頁「過去的活動」：只查這位藝人（以 slug 篩主秀藝人），已發布、公開可信度、非取消、
+ * 一年內已結束的活動，結束日新到舊，最多 50 場。
+ * 失敗或沒有 client 一律回空陣列（只是少一個區塊，不讓整頁重新產生失敗）。
+ * 同台演出（event_artists）前台尚未接上，這裡先不算。
+ */
+export async function getIdolPastEvents(
+  slug: string,
+  {
+    lookbackDays = IDOL_PAST_EVENTS_LOOKBACK_DAYS,
+    limit = IDOL_PAST_EVENTS_LIMIT,
+    now = new Date(),
+  }: IdolPastEventsOptions = {},
+): Promise<Event[]> {
+  if (!Number.isInteger(lookbackDays) || lookbackDays < 1) {
+    throw new RangeError('lookbackDays must be a positive integer')
+  }
+  if (!Number.isInteger(limit) || limit < 1) throw new RangeError('limit must be a positive integer')
+  if (!slug) return []
+  const supabase = getSupabaseClient()
+  if (!supabase) return []
+
+  const today = taipeiToday(now)
+  try {
+    const { data, error } = await supabase
+      .from('events')
+      .select(`${PUBLISHED_EVENT_COLUMNS.join(', ')}, idols!events_idol_id_fkey!inner(slug, avatar_url, color), event_sources(id, event_id, level, label, type, url)`)
+      .eq('idols.slug', slug)
+      .eq('is_published', true)
+      .in('trust_level', [...PUBLIC_TRUST_LEVELS])
+      .neq('status', 'cancelled')
+      .or(buildPastEventsDateFilter(addDaysToKey(today, -lookbackDays), today))
+      .order('date', { ascending: false })
+      .limit(limit)
+
+    if (error || !data) {
+      if (error) {
+        console.error('[getIdolPastEvents] events query failed', {
+          code: error.code ?? null,
+          message: error.message ?? null,
+          details: error.details ?? null,
+          hint: error.hint ?? null,
+        })
+      }
+      return []
+    }
+
+    return (data as unknown as SupabaseEventRow[])
+      .map(rowToEvent)
+      .filter((event) => event.idolId === slug && isEventEnded(event, now) === true)
+  } catch (err) {
+    console.error('[getIdolPastEvents] unexpected error', err instanceof Error ? err.message : String(err))
+    return []
+  }
 }
 
 /**
