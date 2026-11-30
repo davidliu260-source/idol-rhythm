@@ -14,7 +14,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
 const { buildCityMeta, buildEventMeta, buildIdolMeta, SITE_URL } = await import('../src/lib/seo/metadata.ts')
 const { robotsPolicy } = await import('../src/lib/seo/robots.ts')
 const { buildSitemapEntries } = await import('../src/lib/seo/sitemap.ts')
-const { cityHref } = await import('../src/lib/cities.ts')
+const { TAIWAN_CITIES, cityHref } = await import('../src/lib/cities.ts')
 const root = new URL('../', import.meta.url)
 const read = path => readFileSync(new URL(path, root), 'utf8')
 
@@ -63,7 +63,7 @@ test('robots 前綴不擋住公開頁面', () => {
   }
 })
 
-test('sitemap 收錄固定頁、偶像、有場次的城市及合格活動，網址唯一', () => {
+test('sitemap 收錄固定頁、偶像、所有標準台灣城市、有場次的其他城市及合格活動，網址唯一', () => {
   const entries = buildSitemapEntries({
     idols: [idol, idol], now,
     events: [
@@ -77,17 +77,18 @@ test('sitemap 收錄固定頁、偶像、有場次的城市及合格活動，網
   })
   const expectedPaths = [
     '/', '/schedule', '/idols', '/cities', '/privacy', '/terms', '/disclaimer',
-    '/idols/test-group', cityHref('台北'), cityHref('首爾'),
+    '/idols/test-group', ...TAIWAN_CITIES.map(cityHref), cityHref('首爾'),
     '/events/live', '/events/overseas', '/events/localized',
   ]
   const urls = entries.map(entry => entry.url)
   assert.deepEqual([...urls].sort(), expectedPaths.map(path => new URL(path, SITE_URL).href).sort())
   assert.equal(new Set(urls).size, urls.length)
   assert.equal(entries.find(entry => entry.url.endsWith('/events/live')).lastModified, event.publishedAt)
-  assert.equal(buildSitemapEntries({ idols: [], events: [], now }).length, 7)
+  // 沒有偶像與活動時，仍收錄固定頁與全部標準台灣城市（含目前沒有場次的城市）。
+  assert.equal(buildSitemapEntries({ idols: [], events: [], now }).length, 7 + TAIWAN_CITIES.length)
 })
 
-test('sitemap 使用公開查詢，查詢失敗時退回固定頁', () => {
+test('sitemap 使用公開查詢，查詢失敗時退回固定頁與標準台灣城市', () => {
   const reads = read('src/lib/supabase/events.ts')
   const query = reads.split('export async function getPublishedEvents')[1].split('export async function getActiveIdols')[0]
   assert.match(query, /\.eq\('is_published', true\)/)
