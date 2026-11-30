@@ -2,8 +2,11 @@
 export const REGIONS = [
   { code: 'TW', name: '台灣', flag: '🇹🇼' },
   { code: 'HK', name: '香港', flag: '🇭🇰' },
+  { code: 'MO', name: '澳門', flag: '🇲🇴' },
   { code: 'SG', name: '新加坡', flag: '🇸🇬' },
   { code: 'MY', name: '馬來西亞', flag: '🇲🇾' },
+  { code: 'TH', name: '泰國', flag: '🇹🇭' },
+  { code: 'PH', name: '菲律賓', flag: '🇵🇭' },
   { code: 'JP', name: '日本', flag: '🇯🇵' },
   { code: 'KR', name: '韓國', flag: '🇰🇷' },
 ] as const

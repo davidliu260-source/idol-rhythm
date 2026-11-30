@@ -71,7 +71,7 @@ export function parseIcsClock(time?: string | null): IcsClock | null {
 }
 
 /** 事件時間欄是場地當地鐘點。只有 UTC+8 且無夏令時間的地區，才標成台北時區。 */
-const TAIPEI_ZONE_COUNTRY_CODES = new Set(['TW', 'HK', 'SG', 'MY'])
+const TAIPEI_ZONE_COUNTRY_CODES = new Set(['TW', 'HK', 'MO', 'SG', 'MY', 'PH'])
 
 export function usesTaipeiTimeZone(event: { countryCode?: string | null; country?: string | null }): boolean {
   const region = regionByCode(event.countryCode) ?? regionByCountryName(event.country)

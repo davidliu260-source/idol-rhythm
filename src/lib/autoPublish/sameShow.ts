@@ -6,28 +6,56 @@ import { toDateKey } from '../taipeiDate'
 import { inferTaiwanCity, refineEventCategory } from '../crawlers/taiwanEventCleanup'
 import type { EventSubType, EventType } from '../types'
 
-/** 港星馬與常見海外城市的跨語言別名 → 統一鍵。台灣城市由 inferTaiwanCity 處理。 */
-const CITY_ALIASES: ReadonlyArray<readonly [string, RegExp]> = [
-  ['hong-kong', /^(?:hong\s*kong|香港|홍콩|hk)$/i],
-  ['singapore', /^(?:singapore|新加坡|싱가포르|sg)$/i],
-  ['kuala-lumpur', /^(?:kuala\s*lumpur|吉隆坡|쿠알라룸푸르|kl)$/i],
-  ['seoul', /^(?:seoul|首爾|首尔|서울)$/i],
-  ['tokyo', /^(?:tokyo|東京|东京|도쿄)$/i],
-  ['osaka', /^(?:osaka|大阪|오사카)$/i],
-  ['bangkok', /^(?:bangkok|曼谷|방콕)$/i],
-  ['macau', /^(?:maca[ou]|澳門|澳门|마카오)$/i],
+/**
+ * 比對用的英／中／其他語言城市別名 → 繁體中文正規名（與補城市貼上單一致）。
+ * 只用於同一場／去重／封鎖列比對，不改城市列表或資料庫裡的寫法。
+ * 台灣城市仍先交給 inferTaiwanCity（含新北與台北的區分、場館線索）。
+ *
+ * 馬尼拉：Pasay（SM MOA Arena）、Quezon City（亞瑞塔等）與 Metro Manila
+ * 都歸到「馬尼拉」，因為爬蟲常把這幾個寫成 Manila。布拉干／Bocaue
+ * （Philippine Arena）不歸到馬尼拉，避免擋錯場。
+ */
+const CITY_ALIAS_GROUPS: ReadonlyArray<readonly [canonical: string, aliases: readonly string[]]> = [
+  ['香港', ['Hong Kong', '香港', '홍콩', 'HK']],
+  ['澳門', ['Macau', 'Macao', '澳門', '澳门', '마카오']],
+  ['新加坡', ['Singapore', '新加坡', '싱가포르', 'SG']],
+  ['吉隆坡', ['Kuala Lumpur', '吉隆坡', '쿠알라룸푸르', 'KL']],
+  ['檳城', ['Penang', '檳城', '槟城']],
+  ['東京', ['Tokyo', '東京', '东京', '도쿄', 'とうきょう', '東京都']],
+  ['橫濱', ['Yokohama', '橫濱', '横浜', '横滨', '横浜市']],
+  ['大阪', ['Osaka', '大阪', '오사카', '大阪市']],
+  ['名古屋', ['Nagoya', '名古屋', '名古屋市']],
+  ['福岡', ['Fukuoka', '福岡', '福冈', '福岡市']],
+  ['埼玉', ['Saitama', '埼玉', 'さいたま', 'さいたま市']],
+  ['船橋', ['Funabashi', '船橋', '船桥', 'TOKYO-BAY', 'Tokyo Bay', 'LaLa arena TOKYO-BAY']],
+  ['札幌', ['Sapporo', '札幌', '札幌市']],
+  ['首爾', ['Seoul', '首爾', '首尔', '서울', '서울시', '서울특별시', '漢城', '汉城']],
+  ['仁川', ['Incheon', '仁川', '인천']],
+  ['釜山', ['Busan', 'Pusan', '釜山', '부산']],
+  ['曼谷', ['Bangkok', '曼谷', '방콕', 'กรุงเทพ', 'กรุงเทพฯ', 'กรุงเทพมหานคร']],
+  ['馬尼拉', ['Manila', '馬尼拉', '马尼拉', '마닐라', 'Metro Manila', 'Pasay', 'Pasay City', 'Quezon City']],
+  ['布拉干', ['Bulacan', '布拉干', 'Bocaue', 'Bocaue, Bulacan']],
 ]
 
 const squash = (v: string) => v.normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/[\s\-_.,·・()（）]/g, '')
 
-/** 城市鍵：台北／Taipei／타이베이 → 「台北」；Singapore／新加坡 → 「singapore」；其他取正規化字串。 */
+const ALIAS_TO_CANONICAL = (() => {
+  const map = new Map<string, string>()
+  for (const [canonical, aliases] of CITY_ALIAS_GROUPS) {
+    for (const alias of aliases) map.set(squash(alias), canonical)
+  }
+  return map
+})()
+
+/** 城市鍵：台北／Taipei → 「台北」；Singapore／新加坡 → 「新加坡」；沒有別名的城市只做大小寫／空白／全形正規化。 */
 export function canonicalCityKey(city: string | null | undefined): string | null {
   const text = city?.normalize('NFKC').trim()
   if (!text) return null
   const tw = inferTaiwanCity({ title: '', venueName: text })
   if (tw) return tw
-  for (const [key, pattern] of CITY_ALIASES) if (pattern.test(text)) return key
-  return squash(text) || null
+  const key = squash(text)
+  if (!key) return null
+  return ALIAS_TO_CANONICAL.get(key) ?? key
 }
 
 /** 場館鍵：只做正規化（不做跨語言），供「同一場館」比對。 */

@@ -48,7 +48,7 @@ test('A-5 官方售票網域：子網域嚴格比對、惡意相似網域不算�
 
 // ── regions / regionInference ────────────────────────────────────────────────
 test('regions 對照與存檔補欄位', () => {
-  assert.deepEqual(['TW', 'HK', 'SG', 'MY', 'JP', 'KR'].map(c => regions.regionByCode(c).name), ['台灣', '香港', '新加坡', '馬來西亞', '日本', '韓國'])
+  assert.deepEqual(['TW', 'HK', 'MO', 'SG', 'MY', 'TH', 'PH', 'JP', 'KR'].map(c => regions.regionByCode(c).name), ['台灣', '香港', '澳門', '新加坡', '馬來西亞', '泰國', '菲律賓', '日本', '韓國'])
   assert.equal(regions.regionByCode('tw').flag, '🇹🇼')
   assert.equal(regions.regionByCode('US'), null)
   assert.equal(regions.regionByCountryName('臺灣').code, 'TW')
@@ -193,7 +193,7 @@ test('B-2 yg_notice／venue_calendar 加入白名單：官方來源放行、非�
 })
 
 test('B-4 同藝人＋同日＋同城：不論標題語言，命中已發布活動 → merge；命中草稿 → duplicate；命中封鎖 → skip', () => {
-  assert.equal(canonicalCityKey('Taipei'), '台北'); assert.equal(canonicalCityKey('臺北市'), '台北'); assert.equal(canonicalCityKey('新加坡'), 'singapore')
+  assert.equal(canonicalCityKey('Taipei'), '台北'); assert.equal(canonicalCityKey('臺北市'), '台北'); assert.equal(canonicalCityKey('新加坡'), '新加坡')
   assert.ok(isSameShow({ idolId: 'i', date: '2026-12-19', city: 'Kaohsiung' }, { idolId: 'i', date: '2026-12-19T00:00:00', city: '高雄' }))
   assert.ok(isSameShow({ idolId: 'i', date: '2026-12-19', venue: 'K-ARENA 高雄巨蛋' }, { idolId: 'i', date: '2026-12-19', venue: 'k-arena  高雄巨蛋' }))
   assert.ok(!isSameShow({ idolId: 'i', date: '2026-12-19', city: '高雄' }, { idolId: 'j', date: '2026-12-19', city: '高雄' }))
