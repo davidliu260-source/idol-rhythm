@@ -45,7 +45,7 @@ test('網站寫 user_follows 只送 user_id、idol_id（insert），取消追蹤
   const writers = []
   for (const file of walk(srcDir)) {
     const text = readFileSync(file, 'utf8')
-    const re = /\.from\(\s*['"]user_follows['"]\s*\)([\s\S]{0,200})/g
+    const re = /\.from\(\s*['"`]user_follows['"`]\s*\)([\s\S]{0,200})/g
     let m
     while ((m = re.exec(text))) {
       const op = m[1].match(/\.(select|insert|upsert|update|delete)\(/)?.[1]
@@ -59,4 +59,16 @@ test('網站寫 user_follows 只送 user_id、idol_id（insert），取消追蹤
   assert.match(inserts[0].tail, /^\s*\.insert\(\{ user_id: user\.id, idol_id: uuid \}\)/)
   assert.doesNotMatch(inserts[0].tail.split('\n').slice(0, 3).join('\n'), /onConflict|\.select\(/)
   assert.equal(writers.filter((w) => w.op === 'delete').length, 1)
+})
+
+test('src/ 裡提到 user_follows 的檔案只有目前已知的幾個（新增寫入路徑要先更新這支守門）', () => {
+  const srcDir = new URL('src/', root).pathname
+  const files = walk(srcDir).filter((f) => readFileSync(f, 'utf8').includes('user_follows')).map((f) => f.slice(srcDir.length)).sort()
+  assert.deepEqual(files, [
+    'app/account/settings/AccountSettingsClient.tsx',
+    'app/api/account/delete/route.ts',
+    'app/api/cron/dispatch-new-event-notifications/route.ts',
+    'lib/appState.tsx',
+    'lib/ics/supabaseFeedStore.ts',
+  ])
 })
