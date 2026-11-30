@@ -273,7 +273,8 @@ test('測試文案清楚；sitemap 不含後台或此路由；沒動 crons／mig
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
   const changed = git('diff', '--name-only', base).trim().split('\n').filter(Boolean)
   const untracked = git('ls-files', '--others', '--exclude-standard').trim().split('\n').filter(Boolean)
-  const all = [...changed, ...untracked]
+  // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（寫在這裡、不動下面的禁止清單，和 PR 3 的放行互不衝突）
+  const all = [...changed, ...untracked].filter((p) => p !== 'supabase/migrations/075_idol_fan_stats.sql')
   const forbidden = all.filter((p) =>
     p === 'vercel.json' ||
     p === 'package.json' ||
