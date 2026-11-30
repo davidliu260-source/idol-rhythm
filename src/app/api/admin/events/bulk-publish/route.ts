@@ -42,7 +42,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: 'action 不合法' }, { status: 400 })
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return NextResponse.json({ ok: false, error: 'Supabase 環境變數未設定' }, { status: 500 })
   }

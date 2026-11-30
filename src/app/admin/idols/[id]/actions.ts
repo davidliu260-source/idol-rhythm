@@ -34,7 +34,7 @@ function revalidateIdolPaths(id: string): void {
 export async function activateIdol(id: string): Promise<void> {
   await requireActiveAdmin()
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) throw new Error('Supabase 未設定')
 
   const { error } = await supabase
@@ -58,7 +58,7 @@ export async function activateIdol(id: string): Promise<void> {
 export async function deactivateIdol(id: string): Promise<void> {
   await requireActiveAdmin()
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) throw new Error('Supabase 未設定')
 
   const { error } = await supabase

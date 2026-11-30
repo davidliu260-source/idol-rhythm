@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     return redirect303(request, authErrorPath('missing', next))
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return redirect303(request, authErrorPath('unknown', next))
   }

@@ -36,7 +36,7 @@ interface SourceDetail {
 }
 
 async function getSource(id: string): Promise<SourceDetail | null> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return null
 
   const { data, error } = await supabase
@@ -74,7 +74,7 @@ async function getSource(id: string): Promise<SourceDetail | null> {
 async function getSourceHealth(
   id: string,
 ): Promise<{ row: SourceHealthRow | null; views: AlertView[] } | null> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return null
   const health = await loadCrawlerHealth(supabase, { sourceId: id })
   if (!health.available) return null

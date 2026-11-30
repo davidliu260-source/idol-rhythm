@@ -38,7 +38,7 @@ interface AdminEvent {
 // admin session cookie is forwarded and the "events: admin_users select"
 // RLS policy grants access.
 async function getAdminEvents(): Promise<{ events: AdminEvent[]; error: string | null }> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return {
       events: [],

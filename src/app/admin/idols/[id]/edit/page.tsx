@@ -35,7 +35,7 @@ interface IdolDetail {
 // ── Data fetcher ──────────────────────────────────────────────────────────────
 
 async function getIdolById(id: string): Promise<IdolDetail | null> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return null
 
   const { data, error } = await supabase

@@ -20,7 +20,7 @@ async function getSources(): Promise<{
   alertViews: AlertView[]
   error: string | null
 }> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return { sources: [], alertViews: [], error: 'Supabase 環境變數未設定' }
   }

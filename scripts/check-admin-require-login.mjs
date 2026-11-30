@@ -181,10 +181,18 @@ test('正式站隱藏 Auth 診斷區塊', () => {
   assert.ok(flag < close && diag < close)
 })
 
+function isAwaitOnlyGetSupabaseServerClientFile(baseSource, currentSource) {
+  if (baseSource === currentSource) return true
+  const normalize = (s) => s.replace(/\bawait getSupabaseServerClient\(\)/g, 'getSupabaseServerClient()')
+  return normalize(baseSource) === normalize(currentSource)
+    && currentSource.includes('await getSupabaseServerClient()')
+}
+
 test('既有 getCurrentAdmin 與 middleware 行為沒改；沒有對公開頁加 set-cookie', () => {
   const git = (...args) => execFileSync('git', args, { cwd: new URL('.', root), encoding: 'utf8' })
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
-  assert.equal(git('diff', base, '--', 'src/lib/supabase/adminAuth.ts').trim(), '', '不可改 getCurrentAdmin')
+  const adminOk = isAwaitOnlyGetSupabaseServerClientFile(git('show', `${base}:src/lib/supabase/adminAuth.ts`), read('src/lib/supabase/adminAuth.ts'))
+  assert.ok(adminOk, '不可改 getCurrentAdmin 的權限邏輯（只允許 await getSupabaseServerClient）')
   const mw = git('diff', base, '--', 'src/middleware.ts').trim()
   assert.equal(mw, '', '不可改 middleware，以免公開頁被多種 cookie 或改到登入流程')
 
@@ -201,7 +209,7 @@ test('既有 getCurrentAdmin 與 middleware 行為沒改；沒有對公開頁加
     p === 'package-lock.json' ||
     p.startsWith('supabase/migrations/') ||
     p === 'src/middleware.ts' ||
-    p === 'src/lib/supabase/adminAuth.ts',
+    (p === 'src/lib/supabase/adminAuth.ts' && !isAwaitOnlyGetSupabaseServerClientFile(git('show', `${base}:${p}`), read(p))),
   )
   assert.deepEqual(forbidden, [], `不該動到：${forbidden.join(', ')}`)
 

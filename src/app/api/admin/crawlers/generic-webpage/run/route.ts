@@ -156,7 +156,7 @@ export async function POST(
   }
 
   // ── Dispatch ───────────────────────────────────────────────────────────
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return NextResponse.json(errorBody(sourceKey, ['Supabase 未設定']), {
       status: 500,

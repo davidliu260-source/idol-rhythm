@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers'
+import { cookies } from 'next/headers'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /**
@@ -8,15 +8,15 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * Returns null if env vars are not configured.
  *
  * Only uses the public anon key — no service_role key.
+ *
+ * Next.js 15+ `cookies()` is async; callers must await this helper.
  */
-export function getSupabaseServerClient(): SupabaseClient | null {
+export async function getSupabaseServerClient(): Promise<SupabaseClient | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !key) return null
 
-  // Next.js 15 temporarily supports synchronous access. Migrate callers to
-  // await cookies() before upgrading to Next.js 16.
-  const cookieStore = cookies() as unknown as UnsafeUnwrappedCookies
+  const cookieStore = await cookies()
 
   return createServerClient(url, key, {
     cookies: {

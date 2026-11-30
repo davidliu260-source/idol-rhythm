@@ -44,7 +44,7 @@ export async function updateIdol(
   const { isAdmin } = await getCurrentAdmin()
   if (!isAdmin) return { error: '需要管理員身份才能編輯偶像資料。' }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return { error: 'Supabase 未設定，請檢查環境變數。' }
 
   // Guard 2: name must not be empty (slug is immutable — never sent)
@@ -164,7 +164,7 @@ export async function uploadIdolAvatar(
   const { isAdmin } = await getCurrentAdmin()
   if (!isAdmin) return { ok: false, error: '需要管理員身份才能上傳頭像。' }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return { ok: false, error: 'Supabase 未設定，請檢查環境變數。' }
 
   const fileEntry = formData.get('file')
@@ -329,7 +329,7 @@ export async function uploadIdolAvatarFromUrl(
     return { ok: false, error: '圖片網址必須是 http(s)。' }
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) return { ok: false, error: 'Supabase 未設定，請檢查環境變數。' }
 
   // ── 1. Download the source image ──────────────────────────────────────────

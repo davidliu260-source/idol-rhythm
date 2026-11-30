@@ -97,7 +97,7 @@ export async function POST(
     )
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return buildResponse(
       emptyResponse(false, sourceKey, ['Supabase 未設定']),

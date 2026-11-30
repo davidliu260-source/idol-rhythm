@@ -15,7 +15,7 @@ export interface AdminAuthResult {
 }
 
 export async function getCurrentAdmin(): Promise<AdminAuthResult> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
 
   if (!supabase) {
     return {

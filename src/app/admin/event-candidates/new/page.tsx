@@ -10,7 +10,7 @@ async function getIdolsForForm(): Promise<{
   idols: { id: string; name: string }[]
   idolsError: string | null
 }> {
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return {
       idols: [],

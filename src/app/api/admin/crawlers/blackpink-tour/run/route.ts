@@ -50,7 +50,7 @@ export async function POST(): Promise<NextResponse<CrawlerResponse>> {
     )
   }
 
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return buildResponse(
       {

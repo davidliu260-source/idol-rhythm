@@ -62,7 +62,7 @@ export async function POST(
   const rawText = body.rawText
 
   // ── Fetch known idols (slug + name + id) ─────────────────────────────────
-  const supabase = getSupabaseServerClient()
+  const supabase = await getSupabaseServerClient()
   if (!supabase) {
     return NextResponse.json(
       { ok: false, error: 'Supabase 未設定' },
