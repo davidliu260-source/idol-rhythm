@@ -385,8 +385,10 @@ await check('讀取端都走 helpers：列表、鈴鐺、我的頁未讀數；Bo
 })
 
 await check('沒有新增 migration，也沒有獨立的未讀 RPC／count API', () => {
+  // 收藏活動與提醒寫入權限收緊（不能自填建立時間，提醒不能自填已寄出）只放行 migration 080（內容由 check-saved-events-reminders-insert-columns.mjs 鎖住；另寫一段、不改 077／075／076 的放行行）
+  const execFileSyncForSavedRemindersCols = (...args) => runCommandForUserFollows(...args).split('\n').filter((p) => p !== 'supabase/migrations/080_saved_events_reminders_insert_columns.sql').join('\n')
   // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
-  const execFileSync = (...args) => runCommandForUserFollows(...args).split('\n').filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql').join('\n')
+  const execFileSync = (...args) => execFileSyncForSavedRemindersCols(...args).split('\n').filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql').join('\n')
   const base = execFileSync('git', ['merge-base', 'origin/main', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
   const changed = execFileSync('git', ['diff', '--name-only', base, 'HEAD'], { cwd: ROOT, encoding: 'utf8' })
