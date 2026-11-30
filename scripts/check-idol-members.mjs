@@ -257,6 +257,8 @@ await check('後台：先驗 admin；更新／刪除限定同一位藝人並確�
     assert.match(block, /if \(!data \|\| data\.length === 0\) return \{ error/)
   }
   assert.match(action, /\.insert\(\{ idol_id: idolId, \.\.\.normalized\.value \}\)/)
+  const describe = action.slice(action.indexOf('function describeError'), action.indexOf('type ServerClient'))
+  assert.doesNotMatch(describe.split('\n').filter((l) => /return/.test(l)).join('\n'), /error\.message/, '資料庫原文不能傳回瀏覽器')
   for (const f of ['src/app/admin/idols/[id]/members/membersActions.ts', 'src/app/admin/idols/[id]/members/MembersEditor.tsx', 'src/app/admin/idols/[id]/members/page.tsx', 'src/lib/idolMembers.ts', 'src/app/idols/[slug]/members.ts']) {
     const s = read(f).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '') // 只看程式，不看註解
     assert.doesNotMatch(s, /member_count|avatar_url|avatar_source|<img|<Image/, f)

@@ -14,7 +14,9 @@ function describeError(error: { code?: string | null; message?: string | null })
   if (isMissingMembersTableError(error)) return MISSING_TABLE
   if (error.code === '23505') return '這位藝人已經有同樣藝名的成員。'
   if (error.code === '23514') return '有欄位不符合資料庫規則（格式或長度），請檢查後再存。'
-  return `儲存失敗：${error.code ? `[${error.code}] ` : ''}${error.message ?? ''}`
+  // 資料庫原文只記在伺服器 log，不傳回瀏覽器
+  console.error('[admin idol members] write failed', error.code || 'unknown', error.message ?? '')
+  return `儲存失敗（代碼 ${error.code || 'unknown'}），請稍後再試或回報。`
 }
 
 /** 先確認是 admin、id 格式正確，並從資料庫讀 slug（刷新前台用，不信任前端）。 */

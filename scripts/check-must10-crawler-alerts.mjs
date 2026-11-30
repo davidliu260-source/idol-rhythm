@@ -872,10 +872,11 @@ test('既有狀態寫入維持 migration 020 的四欄；fetched 由各呼叫端
 
 test('migration：本張只新增 072（073 已在 main）；072 維持 authenticated 不能 INSERT 提醒', () => {
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（075 另由 check-idol-fan-stats.mjs 鎖住，這裡不算進最大編號）
-  const numbers = readdirSync(new URL('supabase/migrations/', root)).filter(name => name !== '075_idol_fan_stats.sql').map(name => Number(name.match(/^\d+/)?.[0] ?? 0))
+  // 藝人主頁豐富化 PR 5（成員資料）只放行 migration 076（076 另由 check-idol-members.mjs 鎖住，這裡不算進最大編號）
+  const numbers = readdirSync(new URL('supabase/migrations/', root)).filter(name => name !== '075_idol_fan_stats.sql' && name !== '076_idol_members.sql').map(name => Number(name.match(/^\d+/)?.[0] ?? 0))
   assert.ok(numbers.includes(72), '缺少 072')
   assert.ok(numbers.includes(73), '缺少已在 main 的 073')
-  assert.equal(Math.max(...numbers.filter(n => n !== 76)), 74) //（074 為藝人主頁豐富化 PR 3 官方社群連結，已核准；076 為 PR 5 成員資料，已核准）
+  assert.equal(Math.max(...numbers), 74) //（074 為藝人主頁豐富化 PR 3 官方社群連結，已核准）
   assert.deepEqual(readdirSync(new URL('supabase/migrations/', root)).filter(name => /^074_/.test(name)), ['074_idol_social_links.sql'])
   const sql = read('supabase/migrations/072_crawler_source_alerts.sql')
   assert.match(sql, /GRANT SELECT ON TABLE public\.crawler_source_alerts TO authenticated;/)

@@ -660,7 +660,7 @@ test('範圍守門：不改爬蟲存檔格式、不新增 migration（072 爬蟲
   assert.equal(outside(git('ls-files', '--others', '--exclude-standard', '--', 'src/lib/crawlers', 'supabase')), '')
   assert.equal(outside(git('diff', '--name-only', base, '--', 'supabase')), '')
   // 下一行的最大編號不算 075（只在這個 test 內遮蔽 readdirSync；寫成這樣是為了不改到下一行、和 PR 3 的 074 放行不衝突）
-  const readdirSync = dir => listDirectory(dir).filter(name => name !== '075_idol_fan_stats.sql')
+  const readdirSync = dir => listDirectory(dir).filter(name => name !== '075_idol_fan_stats.sql' && name !== '076_idol_members.sql') // 076：PR 5 成員資料，已核准
   const numbers = readdirSync(new URL('supabase/migrations/', root)).map(name => Number(name.match(/^\d+/)?.[0] ?? 0))
-  assert.equal(Math.max(...numbers.filter(n => n !== 76)), 74) // 076 為 PR 5 成員資料，已核准；T35 073 已在 main；本張只新增 072 （074 為藝人主頁豐富化 PR 3 官方社群連結，已核准）
+  assert.equal(Math.max(...numbers), 74) // T35 073 已在 main；本張只新增 072 （074 為藝人主頁豐富化 PR 3 官方社群連結，已核准）
 })
