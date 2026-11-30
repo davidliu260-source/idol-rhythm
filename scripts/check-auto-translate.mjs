@@ -480,6 +480,8 @@ test('受保護路徑維持與 origin/main 的 merge base 一致', () => {
     ':(exclude)supabase/migrations/075_idol_fan_stats.sql',
     // MUST #10（爬蟲故障提醒）只放行：健康模組、狀態寫入、各 fetcher 傳入本輪筆數
     ':(exclude)src/lib/crawlers/crawlerSource.ts', ':(exclude)src/lib/crawlers/crawlerSourceAlerts.ts', ':(exclude)src/lib/crawlers/runBlackpinkFetcher.ts', ':(exclude)src/lib/crawlers/runGenericWebpageFetcher.ts', ':(exclude)src/lib/crawlers/runKpopofficialConcertsFetcher.ts', ':(exclude)src/lib/crawlers/runSmtownNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runVenueCalendarFetcher.ts', ':(exclude)src/lib/crawlers/runWakeoneNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runYgArtistScheduleFetcher.ts', ':(exclude)src/lib/crawlers/runYgNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runYoutubeOfficialChannelFetcher.ts', ':(exclude)src/lib/crawlers/userAgent.ts', ':(exclude)src/lib/crawlers/genericWebpage.ts',
+    // 藝人主頁豐富化 PR 5（成員資料）只放行 migration 076
+    ':(exclude)supabase/migrations/076_idol_members.sql',
     // 亞洲場次 PR 1（共用基礎）只放行場館行事曆的 parser 與每館設定（高雄巨蛋存檔內容不變，由 check-asia-venue-foundation.mjs 鎖住）
     ':(exclude)src/lib/crawlers/venueCalendar.ts', ':(exclude)src/lib/crawlers/venueCalendarConfig.ts',
     // 亞洲場次 PR 2（台灣四館）只放行新的台灣四館 parser（只讀列表、存檔內容由 check-asia-venues-tw.mjs 鎖住）

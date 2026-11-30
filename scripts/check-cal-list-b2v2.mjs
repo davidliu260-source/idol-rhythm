@@ -160,6 +160,8 @@ check('爬蟲、ICS、API、提醒排程、Supabase 與 Vercel 路徑維持分�
     ':(exclude)supabase/migrations/075_idol_fan_stats.sql',
     // MUST #10（爬蟲故障提醒）只放行：健康模組、狀態寫入、各 fetcher 傳入本輪筆數，以及後台「已看過／已解決」route
     ':(exclude)src/lib/crawlers/crawlerSource.ts', ':(exclude)src/lib/crawlers/crawlerSourceAlerts.ts', ':(exclude)src/lib/crawlers/runBlackpinkFetcher.ts', ':(exclude)src/lib/crawlers/runGenericWebpageFetcher.ts', ':(exclude)src/lib/crawlers/runKpopofficialConcertsFetcher.ts', ':(exclude)src/lib/crawlers/runSmtownNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runVenueCalendarFetcher.ts', ':(exclude)src/lib/crawlers/runWakeoneNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runYgArtistScheduleFetcher.ts', ':(exclude)src/lib/crawlers/runYgNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runYoutubeOfficialChannelFetcher.ts', ':(exclude)src/lib/crawlers/userAgent.ts', ':(exclude)src/lib/crawlers/genericWebpage.ts', ':(exclude)src/app/api/admin/crawler-alerts/route.ts',
+    // 藝人主頁豐富化 PR 5（成員資料）只放行 migration 076
+    ':(exclude)supabase/migrations/076_idol_members.sql',
     // 編輯活動後立刻刷新公開頁：只放行批量發布／下架 route
     ':(exclude)src/app/api/admin/events/bulk-publish/route.ts',
     // 後台「送測試錯誤」：只放行這個管理員專用 route
