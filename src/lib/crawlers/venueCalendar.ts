@@ -69,7 +69,7 @@ const superJuniorAliases = [
   'Donghae', '東海', 'Siwon', '始源', 'Kangin', '強仁', 'Kibum', '起範',
 ]
 
-/** today 要用場館當地日期（todayInTimeZone(config.timeZone)）；categories 空陣列＝不篩分類。 */
+/** today 要用場館當地日期（todayInTimeZone(venueTimeZone(config))）；categories 空陣列＝不篩分類。 */
 export function selectVenueEntries(
   entries: CalendarEntry[], idols: VenueIdol[], today: string,
   categories: readonly string[] = KAOARENA_VENUE_CALENDAR.categories,

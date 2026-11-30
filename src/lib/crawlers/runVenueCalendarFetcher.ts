@@ -6,7 +6,7 @@ import { touchedFromPayload, type TouchedCandidate } from './touchedCandidate'
 import {
   isVenueLocation, selectVenueEntries, VENUE_CALENDAR_PARSERS, type CalendarEntry, type VenueIdol,
 } from './venueCalendar'
-import { venueCalendarConfig } from './venueCalendarConfig'
+import { venueCalendarConfig, venueTimeZone } from './venueCalendarConfig'
 
 async function fetchHtml(url: string) {
   const response = await fetch(url, {
@@ -85,7 +85,7 @@ export async function runVenueCalendarFetcher(
     }
 
     // 場館當地日期（高雄巨蛋＝台北日期，與改版前相同）。
-    const today = todayInTimeZone(venue.timeZone)
+    const today = todayInTimeZone(venueTimeZone(venue))
     const { data: idols, error: idolError } = await supabase.from('idols')
       .select('id, slug, name, alt_names').eq('is_active', true).order('id')
     if (idolError) {

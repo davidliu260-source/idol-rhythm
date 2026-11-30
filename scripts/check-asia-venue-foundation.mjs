@@ -82,7 +82,8 @@ test('每一筆場館設定：有 parser、國家在對照表、時區與國家�
     assert.equal(c.venueKey, key)
     assert.ok(v.VENUE_CALENDAR_PARSERS[c.parserId], `${key} parser`)
     assert.ok(regions.regionByCode(c.countryCode), `${key} country`)
-    assert.equal(c.timeZone, tz.REGION_TIME_ZONES[c.countryCode].timeZone, `${key} timeZone`)
+    assert.equal(cfg.venueTimeZone(c), tz.REGION_TIME_ZONES[c.countryCode].timeZone, `${key} timeZone`)
+    assert.ok(!('timeZone' in c), `${key} 時區只由國家代碼決定`)
     assert.equal(new URL(c.listUrl).protocol, 'https:')
     assert.ok(c.venue.zh && c.venue.en && c.cityZh && c.locationHints.length)
     assert.equal(canonicalCityKey(c.cityZh), c.cityZh, `${key} 城市要是繁中正規名`)
@@ -140,6 +141,9 @@ test('場館別名：同一場館不論中／英／日／韓寫法都得到同�
   same('Singapore Indoor Stadium', '新加坡室內體育館')
   same('IMPACT Arena', 'Impact Arena')
   same('Unifi Arena', 'Axiata Arena')
+  same('臺北大巨蛋', 'Taipei Dome', '台北大巨蛋')
+  same('啟德主場館', 'Kai Tak Stadium')
+  same('啟德體藝館', 'Kai Tak Arena')
 })
 
 test('場館別名：容易撞名的不會被併在一起；不認得的原樣傳回', () => {
@@ -149,6 +153,13 @@ test('場館別名：容易撞名的不會被併在一起；不認得的原樣�
   assert.notEqual(canonicalVenueKey('Philippine Arena'), canonicalVenueKey('Philippine Sports Stadium'))
   assert.notEqual(canonicalVenueKey('Singapore Indoor Stadium'), canonicalVenueKey('National Stadium Singapore'))
   assert.notEqual(canonicalVenueKey('東京巨蛋'), canonicalVenueKey('京瓷巨蛋'))
+  // 尾端括號只剝地址類說明；廳名不剝（同園區不同廳不併成主場館）
+  assert.equal(lookupVenue('東京ドーム（東京都文京区）')?.key, 'tokyo-dome')
+  assert.equal(lookupVenue('Tokyo Dome (Tokyo)')?.key, 'tokyo-dome')
+  assert.equal(lookupVenue('東京ドーム（シティホール）'), null)
+  assert.equal(lookupVenue('AsiaWorld-Expo (Hall 10)'), null)
+  assert.equal(lookupVenue('高雄流行音樂中心（LIVE WAREHOUSE）'), null)
+  assert.notEqual(canonicalVenueKey('Kai Tak Stadium'), canonicalVenueKey('Kai Tak Arena'))
   // 子字串不算
   assert.equal(lookupVenue('東京巨蛋飯店'), null)
   assert.equal(lookupVenue('Tokyo Dome City Hall'), null)
@@ -249,13 +260,17 @@ test('時區表：日韓 +9、泰國 +7、其餘 +8；每個國家都有、IANA 
   assert.equal(tz.regionTimeZone({}), null)
 })
 
-test('時區換算：當地鐘點 → ISO；當地「今天」依時區切日', () => {
+test('時區換算：當地鐘點 → ISO；當地「今天」依時區切日', async () => {
   assert.equal(tz.localDateTimeToIso('2026-12-19', '19:00', '+09:00'), '2026-12-19T19:00:00+09:00')
   assert.equal(tz.localDateTimeToIso('2026-12-19', '11:00:00', '+08:00'), '2026-12-19T11:00:00+08:00')
   assert.equal(Date.parse(tz.localDateTimeToIso('2026-12-19', '19:00', '+09:00')), Date.parse('2026-12-19T10:00:00Z'))
   assert.equal(Date.parse(tz.localDateTimeToIso('2026-12-19', '19:00', '+07:00')), Date.parse('2026-12-19T12:00:00Z'))
   for (const bad of [['2026-12-19', '24:00', '+08:00'], ['2026/12/19', '19:00', '+08:00'], ['2026-12-19', '19:00', '08:00'], ['2026-12-19', '7pm', '+08:00']]) {
     assert.throws(() => tz.localDateTimeToIso(...bad), RangeError, bad.join(' '))
+  }
+  const { taipeiToday } = await import('../src/lib/taipeiDate.ts')
+  for (const iso of ['2026-11-30T15:59:59Z', '2026-11-30T16:00:00Z', '2026-12-31T16:00:00Z', '2026-06-30T23:59:59Z']) {
+    assert.equal(tz.todayInTimeZone('Asia/Taipei', new Date(iso)), taipeiToday(new Date(iso)), iso)
   }
   const now = new Date('2026-11-30T15:30:00Z')
   assert.equal(tz.todayInTimeZone('Asia/Tokyo', now), '2026-12-01')
@@ -272,7 +287,8 @@ test('場館行事曆：開賣時間用場館所在國家的位移（高雄 +08:
   const tw = v.venueCandidateFromDetail(fx('CalendarDetail-281'), entry, 'i', source, KAO)
   assert.ok(tw.raw_data.on_sale.length)
   for (const sale of tw.raw_data.on_sale) assert.match(sale.starts_at, /\+08:00$/)
-  const jp = { ...KAO, venueKey: 'jp-test', countryCode: 'JP', timeZone: 'Asia/Tokyo', cityZh: '東京' }
+  const jp = { ...KAO, venueKey: 'jp-test', countryCode: 'JP', cityZh: '東京' }
+  assert.equal(cfg.venueTimeZone(jp), 'Asia/Tokyo')
   const jpPayload = v.venueCandidateFromDetail(fx('CalendarDetail-281'), entry, 'i', source, jp)
   assert.deepEqual(jpPayload.raw_data.on_sale.map((s) => s.starts_at), tw.raw_data.on_sale.map((s) => s.starts_at.replace('+08:00', '+09:00')))
   assert.equal(jpPayload.raw_data.venue_key, 'jp-test')

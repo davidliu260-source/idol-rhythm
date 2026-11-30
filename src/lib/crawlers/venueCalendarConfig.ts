@@ -22,9 +22,8 @@ export interface VenueCalendarConfig {
   venue: { zh: string; en: string; ja?: string }
   /** 繁中城市正規名 */
   cityZh: string
+  /** 時區由國家代碼決定（src/lib/timeZones.ts），不另外填 */
   countryCode: RegionCode
-  /** IANA 時區；必須與國家代碼的時區一致 */
-  timeZone: string
   address: string
   /** 判斷「既有活動是不是同一個場館」用的子字串（正規化後比對） */
   locationHints: readonly string[]
@@ -40,7 +39,6 @@ export const KAOARENA_VENUE_CALENDAR: VenueCalendarConfig = {
   venue: { zh: '高雄巨蛋', en: 'Kaohsiung Arena' },
   cityZh: '高雄',
   countryCode: 'TW',
-  timeZone: 'Asia/Taipei',
   address: '高雄市左營區博愛二路757號',
   locationHints: ['高雄巨蛋', 'kaohsiungarena', '博愛二路757號', '博愛2路757號'],
   categories: ['藝文表演', '演唱會'],
@@ -59,4 +57,9 @@ export function venueCalendarConfig(venueKey: unknown): VenueCalendarConfig | nu
 /** 場館當地的 UTC 位移（例：+08:00）。 */
 export function venueUtcOffset(config: VenueCalendarConfig): string {
   return REGION_TIME_ZONES[config.countryCode].utcOffset
+}
+
+/** 場館當地的 IANA 時區（用來算當地「今天」）。 */
+export function venueTimeZone(config: VenueCalendarConfig): string {
+  return REGION_TIME_ZONES[config.countryCode].timeZone
 }
