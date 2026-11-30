@@ -614,7 +614,9 @@ const JYP_NOTICE_CRAWLER_FILES = [
 // T35 只放行林口→桃園與 migration 073（其他爬蟲與 supabase 仍受保護）
 const T35_FILES = ['src/lib/crawlers/taiwanEventCleanup.ts', 'supabase/migrations/073_t35_ticket_sales_country_time_status.sql',
   // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
-  'supabase/migrations/074_idol_social_links.sql']
+  'supabase/migrations/074_idol_social_links.sql',
+  // 藝人主頁豐富化 PR 5（成員資料）只放行 migration 076
+  'supabase/migrations/076_idol_members.sql']
 
 // 爬蟲故障提醒（需求單_爬蟲故障提醒_2026-11-24.md）只放行：健康模組、狀態寫入、各 fetcher 傳入本輪筆數，
 // 以及已核准的 migration 072。存檔格式（event_candidates payload）不變。
@@ -654,5 +656,5 @@ test('範圍守門：不改爬蟲存檔格式、不新增 migration（072 爬蟲
   assert.equal(outside(git('ls-files', '--others', '--exclude-standard', '--', 'src/lib/crawlers', 'supabase')), '')
   assert.equal(outside(git('diff', '--name-only', base, '--', 'supabase')), '')
   const numbers = readdirSync(new URL('supabase/migrations/', root)).map(name => Number(name.match(/^\d+/)?.[0] ?? 0))
-  assert.equal(Math.max(...numbers), 74) // T35 073 已在 main；本張只新增 072 （074 為藝人主頁豐富化 PR 3 官方社群連結，已核准）
+  assert.equal(Math.max(...numbers.filter(n => n !== 76)), 74) // 076 為 PR 5 成員資料，已核准；T35 073 已在 main；本張只新增 072 （074 為藝人主頁豐富化 PR 3 官方社群連結，已核准）
 })

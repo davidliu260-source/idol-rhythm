@@ -874,7 +874,7 @@ test('migration：本張只新增 072（073 已在 main）；072 維持 authenti
   const numbers = readdirSync(new URL('supabase/migrations/', root)).map(name => Number(name.match(/^\d+/)?.[0] ?? 0))
   assert.ok(numbers.includes(72), '缺少 072')
   assert.ok(numbers.includes(73), '缺少已在 main 的 073')
-  assert.equal(Math.max(...numbers), 74) //（074 為藝人主頁豐富化 PR 3 官方社群連結，已核准）
+  assert.equal(Math.max(...numbers.filter(n => n !== 76)), 74) //（074 為藝人主頁豐富化 PR 3 官方社群連結，已核准；076 為 PR 5 成員資料，已核准）
   assert.deepEqual(readdirSync(new URL('supabase/migrations/', root)).filter(name => /^074_/.test(name)), ['074_idol_social_links.sql'])
   const sql = read('supabase/migrations/072_crawler_source_alerts.sql')
   assert.match(sql, /GRANT SELECT ON TABLE public\.crawler_source_alerts TO authenticated;/)

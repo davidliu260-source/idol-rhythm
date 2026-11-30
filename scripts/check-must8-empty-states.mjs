@@ -177,6 +177,8 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
   t35Allowed.push(':(exclude)supabase/migrations/074_idol_social_links.sql')
   const emptyShellAllowed = ':(exclude)supabase/migrations/069_auto_publish_blocked_reason.sql'
+  // 藝人主頁豐富化 PR 5（成員資料）只放行 migration 076
+  t35Allowed.push(':(exclude)supabase/migrations/076_idol_members.sql')
   const autoTranslateAllowed = [':(exclude)supabase/migrations/070_event_translation_attempts.sql', ':(exclude)supabase/migrations/071_event_error_reports.sql', ':(exclude)supabase/migrations/072_crawler_source_alerts.sql', ':(exclude)src/app/api/cron/sync-candidates/route.ts']
   // MUST #10（YG／SMTOWN 公告只留事實）批次核准與批次重審同步 route（只放行這兩支檔案）
   autoTranslateAllowed.push(':(exclude)src/app/api/admin/event-candidates/bulk-review/route.ts', ':(exclude)src/app/api/admin/event-candidates/bulk-resolve-recheck/route.ts')
@@ -206,6 +208,6 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   assert.equal(untracked, '', '受保護路徑出現未追蹤檔案')
   for (const file of readdirSync(new URL('supabase/migrations/', root), { withFileTypes: true })) {
     const number = file.name.match(/^\d+/)?.[0]
-    assert.ok(!file.isFile() || !number || Number(number) < 68 || ['068_calendar_feed_tokens.sql', '069_auto_publish_blocked_reason.sql', '070_event_translation_attempts.sql', '071_event_error_reports.sql', '072_crawler_source_alerts.sql', '073_t35_ticket_sales_country_time_status.sql', '074_idol_social_links.sql'].includes(file.name), `出現新 migration：${file.name}`)
+    assert.ok(!file.isFile() || !number || Number(number) < 68 || ['068_calendar_feed_tokens.sql', '069_auto_publish_blocked_reason.sql', '070_event_translation_attempts.sql', '071_event_error_reports.sql', '072_crawler_source_alerts.sql', '073_t35_ticket_sales_country_time_status.sql', '074_idol_social_links.sql', '076_idol_members.sql'].includes(file.name), `出現新 migration：${file.name}`)
   }
 })
