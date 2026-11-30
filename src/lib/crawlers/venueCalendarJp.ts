@@ -28,10 +28,10 @@ function jpEntry(fields: Parameters<typeof entry>[0]): CalendarEntry {
 /**
  * 「開場 16:00／開演 18:00」「OPEN 15:30 / START 17:00」→ 開演時間。
  * 一天兩場（例：開演 12:30 開演 17:30）或寫法看不懂 → 不填（不猜）。
- * 「受付開始」「グッズ販売開始」「入場開始」「発売開始」不是開演；「RESTART」也不算 START。
+ * 「受付開始（時間）」「グッズ販売開始」「物販開始」「入場開始」「発売開始」「配信開始」不是開演；「RESTART」也不算 START。
  */
 export function jpShowTime(text: string): string | undefined {
-  const times = Array.from(text.matchAll(/(?:開演|(?<![A-Z])START|開始時間|(?<!受付|販売|入場|発売)開始)\s*[：:]?\s*(\d{1,2}:\d{2})/gi), (m) => clock(m[1]))
+  const times = Array.from(text.matchAll(/(?:開演|(?<![A-Z])START|(?<!受付|販売|物販|入場|発売|配信)開始(?:時間)?)\s*[：:]?\s*(\d{1,2}:\d{2})/gi), (m) => clock(m[1]))
   const unique = Array.from(new Set(times.filter(Boolean)))
   return unique.length === 1 ? unique[0] : undefined
 }

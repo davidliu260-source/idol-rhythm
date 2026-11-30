@@ -175,7 +175,7 @@ test('京瓷巨蛋大阪：日期取自官網錨點 id、表演者、開始時�
   assert.notEqual(computeSourceHash({ sourceUrl: same[0].sourceUrl }), computeSourceHash({ sourceUrl: same[1].sourceUrl }))
 })
 
-test('LaLa arena TOKYO-BAY：卡片只有「月.日」→ 年份依月份頁籤推（跨年正確）；只收 ENTERTAINMENT', () => {
+test('LaLa arena TOKYO-BAY：卡片只有「月.日」→ 年份取自所在容器對應的月份頁籤（跨年正確）；只收 ENTERTAINMENT', () => {
   const { lists, entries } = listAll('lala-arena-tokyo-bay')
   assert.deepEqual([lists[0].fetched, entries.length], [56, 56])
   assert.deepEqual([entries[0].dateStart, entries.at(-1).dateStart], ['2026-12-05', '2027-12-05'])
@@ -193,6 +193,8 @@ test('LaLa arena TOKYO-BAY：卡片只有「月.日」→ 年份依月份頁籤�
   assert.equal(jp.jpShowTime('グッズ販売開始 10:00'), undefined)
   assert.equal(jp.jpShowTime('受付開始 9:00 開演 18:00'), '18:00')
   assert.equal(jp.jpShowTime('RESTART 20:00'), undefined)
+  assert.equal(jp.jpShowTime('受付開始時間 10:00'), undefined)
+  assert.equal(jp.jpShowTime('開始時間：18:30～'), '18:30')
   assert.equal(jp.jpShowTime('開始 18:00'), '18:00')
   // 年份取自卡片所在容器對應的頁籤：相鄰兩張卡片跨 12 個月（2026-12 → 2027-12）也不會算錯年
   const card = (n) => `<div class="p-event__box"><a class="p-eventbox__link" href="https://lalaarenatokyo-bay.com/event/${n}/"></a><a class="c-category__link">ENTERTAINMENT</a><p class="p-eventbox__date">12.5</p><p class="p-eventbox__title">TWICE ${n}</p></div>`
