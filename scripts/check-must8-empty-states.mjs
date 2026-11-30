@@ -190,6 +190,8 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   const syd1Allowed = ':(exclude)vercel.json'
   // 編輯活動後立刻刷新公開頁：只放行批量發布／下架 route（單筆 actions 不在受保護路徑內）
   const revalidateAllowed = ':(exclude)src/app/api/admin/events/bulk-publish/route.ts'
+  // 藝人主頁豐富化 PR 6（官方動態照片牆）只放行 migration 078（內容由 check-idol-official-embeds.mjs 鎖住；和 076／077 的放行分開寫）
+  autoTranslateAllowed.push(':(exclude)supabase/migrations/078_idol_media_embeds.sql')
   // 後台「送測試錯誤」：只放行這個管理員專用 route
   const testErrorAllowed = ':(exclude)src/app/api/admin/sentry-test/route.ts'
   // 亞洲場次 PR 1（共用基礎）只放行場館行事曆的 parser 與每館設定（高雄巨蛋存檔內容不變，由 check-asia-venue-foundation.mjs 鎖住）
@@ -207,7 +209,7 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...protectedPaths, ...must3Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' })
   assert.equal(untracked, '', '受保護路徑出現未追蹤檔案')
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（075 另由 check-idol-fan-stats.mjs 鎖住）
-  for (const file of readdirSync(new URL('supabase/migrations/', root), { withFileTypes: true }).filter((f) => f.name !== '075_idol_fan_stats.sql')) {
+  for (const file of readdirSync(new URL('supabase/migrations/', root), { withFileTypes: true }).filter((f) => f.name !== '075_idol_fan_stats.sql' && f.name !== '078_idol_media_embeds.sql')) {
     const number = file.name.match(/^\d+/)?.[0]
     assert.ok(!file.isFile() || !number || Number(number) < 68 || ['068_calendar_feed_tokens.sql', '069_auto_publish_blocked_reason.sql', '070_event_translation_attempts.sql', '071_event_error_reports.sql', '072_crawler_source_alerts.sql', '073_t35_ticket_sales_country_time_status.sql', '074_idol_social_links.sql'].includes(file.name), `出現新 migration：${file.name}`)
   }

@@ -209,7 +209,7 @@ test('既有 getCurrentAdmin 與 middleware 行為沒改；沒有對公開頁加
     p === 'package.json' ||
     p === 'package-lock.json' ||
     // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
-    (p.startsWith('supabase/migrations/') && p !== 'supabase/migrations/074_idol_social_links.sql') ||
+    (p.startsWith('supabase/migrations/') && p !== 'supabase/migrations/074_idol_social_links.sql' && p !== 'supabase/migrations/078_idol_media_embeds.sql') || // 078：藝人主頁豐富化 PR 6（官方動態），內容由 check-idol-official-embeds.mjs 鎖住
     p === 'src/middleware.ts' ||
     (p === 'src/lib/supabase/adminAuth.ts' && !isAwaitOnlyGetSupabaseServerClientFile(git('show', `${base}:${p}`), read(p))),
   )

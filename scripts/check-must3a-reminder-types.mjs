@@ -88,7 +88,7 @@ check('cron 支援前一週，067 之後只允許 068、069、070 與 071', () =
   assert.match(read('src/app/api/cron/dispatch-reminders/route.ts'), /'week_before'/)
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（075 另由 check-idol-fan-stats.mjs 鎖住）
   const migrations = readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((name) => name !== '075_idol_fan_stats.sql')
-  for (const path of migrations) {
+  for (const path of migrations.filter((name) => name !== '078_idol_media_embeds.sql')) { // 078：藝人主頁豐富化 PR 6（官方動態），由 check-idol-official-embeds.mjs 鎖住
     const number = path.match(/^\d+/)
     assert.ok(!number || Number(number[0]) < 68 || ['068_calendar_feed_tokens.sql', '069_auto_publish_blocked_reason.sql', '070_event_translation_attempts.sql', '071_event_error_reports.sql', '072_crawler_source_alerts.sql', '073_t35_ticket_sales_country_time_status.sql', '074_idol_social_links.sql'].includes(path), path)
   }
@@ -111,6 +111,8 @@ check('提醒、單一偶像 ICS 與既有 migrations 維持 merge-base 版本',
       ':(exclude)supabase/migrations/073_t35_ticket_sales_country_time_status.sql',
       // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
       ':(exclude)supabase/migrations/074_idol_social_links.sql',
+      // 藝人主頁豐富化 PR 6（官方動態照片牆）只放行 migration 078（和 076／077 的放行分開寫）
+      ':(exclude)supabase/migrations/078_idol_media_embeds.sql',
       // Must #12：公開 ICS 快取標頭
       ':(exclude)src/app/api/ics/idols',
       // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
