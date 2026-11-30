@@ -16,6 +16,31 @@ const check = (name, run) => {
   console.log(`PASS ${name}`)
 }
 
+
+function isAppStateQueryCatchOnly(cwd, base, path) {
+  if (path !== 'src/lib/appState.tsx') return false
+  let baseSource
+  try {
+    baseSource = execFileSync('git', ['show', `${base}:${path}`], { cwd, encoding: 'utf8' })
+  } catch {
+    return false
+  }
+  const current = read(path)
+  if (baseSource === current) return true
+  // 只放行「收藏／追蹤讀取查詢補上 Promise.resolve + .catch」這種補強。
+  // 去掉這些包裝與空白後，內容必須跟分支起點一樣。
+  const strip = (s) => s
+    .replace(/\/\/[^\n]*/g, '')
+    .replace(/void Promise\.resolve\(/g, '')
+    .replace(/\.catch\(\(err: unknown\) => \{[\s\S]*?\}\)/g, '')
+    .replace(/\.from\('saved_events'\)\s*\.select\('event_id'\)\s*\.eq\('user_id', user\.id\),\s*\)/g, ".from('saved_events').select('event_id').eq('user_id', user.id)")
+    .replace(/\s+/g, '')
+  return strip(current) === strip(baseSource)
+    && current.includes('void Promise.resolve(')
+    && /saved_events[\s\S]*\.catch\(\(err: unknown\)/.test(current)
+    && /Promise\.all\([\s\S]*\.catch\(\(err: unknown\)/.test(current)
+}
+
 function isAwaitOnlyGetSupabaseServerClientFile(cwd, base, path) {
   let baseSource
   try {
@@ -167,7 +192,7 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   const testErrorAllowed = ':(exclude)src/app/api/admin/sentry-test/route.ts'
   const changedProtected = execFileSync('git', ['diff', '--name-only', base, '--', ...protectedPaths, ...must3Allowed, b2v2Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' }).trim().split('\n').filter(Boolean)
   // Next 15 cookies() 改為 await：受保護路徑若有變更，只允許在 getSupabaseServerClient() 前加 await。
-  const unexpected = changedProtected.filter((path) => !isAwaitOnlyGetSupabaseServerClientFile(cwd, base, path))
+  const unexpected = changedProtected.filter((path) => !isAwaitOnlyGetSupabaseServerClientFile(cwd, base, path) && !isAppStateQueryCatchOnly(cwd, base, path))
   assert.deepEqual(unexpected, [], `受保護路徑有非 await getSupabaseServerClient 的變更：${unexpected.join(', ')}`)
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...protectedPaths, ...must3Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' })
   assert.equal(untracked, '', '受保護路徑出現未追蹤檔案')
