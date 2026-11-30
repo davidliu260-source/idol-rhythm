@@ -103,6 +103,7 @@ export default function OfficialEmbedCard({
     )
   }
 
+  // YouTube 刻意不加 sandbox：避免播放器、全螢幕出問題；內容在 youtube-nocookie.com（跨網域），本來就讀不到本站資料
   if (platform === 'youtube') {
     return (
       <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
