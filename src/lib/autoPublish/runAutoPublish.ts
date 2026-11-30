@@ -9,7 +9,8 @@ import { factsOnlyNoticeTicketUrl, isFactsOnlyNoticeCandidate } from '../officia
 import { normalizeCrawledEvent } from '../crawlers/taiwanEventCleanup'
 import type { TouchedCandidate } from '../crawlers/touchedCandidate'
 import { inferRegionFields } from '../regionInference'
-import { venueCalendarFields, type TicketSaleInsert } from './venueCalendarFields'
+import { resolveCountryFields } from '../regions'
+import { venueCalendarCountryCode, venueCalendarFields, type TicketSaleInsert } from './venueCalendarFields'
 export type { TicketSaleInsert } from './venueCalendarFields'
 
 export interface CandidateRow extends CandidateInput {
@@ -209,8 +210,12 @@ export async function runAutoPublish(store: AutoPublishStore, input: { touched: 
         if (hasContent && !fields.city && normalized.city) fields.city = normalized.city
         const hasLocation = Object.keys(fields).length > 0
         // T35 B-1：國家由城市／場館／地點推；B-3：場館行事曆帶入開演時間、官方售票連結。
-        const region = inferRegionFields({ city: fields.city ?? normalized.city, venueName: fields.venue_name ?? c.detected_venue_name, location: c.location_name_zh, address: fields.address ?? c.detected_address })
         const venueFields = venueCalendarFields(c, d.parserType)
+        // 亞洲場次 PR 2：場館行事曆候選帶了國家代碼就用它；否則照舊由城市／場館推
+        const venueCountry = venueCalendarCountryCode(c, d.parserType)
+        const region = venueCountry
+          ? resolveCountryFields({ countryCode: venueCountry })
+          : inferRegionFields({ city: fields.city ?? normalized.city, venueName: fields.venue_name ?? c.detected_venue_name, location: c.location_name_zh, address: fields.address ?? c.detected_address })
         const row: DraftEventInsert = {
           idol_id: c.detected_idol_id!, idol_name: idolNames.get(c.detected_idol_id!) ?? '', title: normalized.title, type: normalized.type ?? inferred.type, sub_type: normalized.subType,
           status: 'confirmed', trust_level: d.trustLevel,

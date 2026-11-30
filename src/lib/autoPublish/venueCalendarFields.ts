@@ -3,6 +3,7 @@
  * 只處理 parser_type = 'venue_calendar'；沒抽到的欄位一律留空，不用預設值。
  * price_text 本單不處理。
  */
+import { regionByCode, type RegionCode } from '../regions'
 import { isOfficialTicketUrl, platformForUrl } from '../ticketPlatforms'
 import type { CandidateInput } from './evaluateCandidate'
 
@@ -63,4 +64,13 @@ export function venueCalendarFields(c: Pick<CandidateInput, 'raw_data' | 'source
   } : null
 
   return { time, timeStatus: time ? 'announced' : null, ticketUrl, sale }
+}
+
+/**
+ * 亞洲場次 PR 2：場館行事曆候選的 raw_data.country_code（由場館設定寫入）。
+ * 只認 parser_type = 'venue_calendar' 且在國家對照表內的代碼；高雄巨蛋的舊候選沒有這欄 → null（照舊由城市推）。
+ */
+export function venueCalendarCountryCode(c: Pick<CandidateInput, 'raw_data'>, parserType: string | null): RegionCode | null {
+  if (parserType !== 'venue_calendar') return null
+  return regionByCode(str(record(c.raw_data).country_code))?.code ?? null
 }

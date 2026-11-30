@@ -638,7 +638,9 @@ const CRAWLER_UA_FILES = [
 ]
 
 // 亞洲場次 PR 1（共用基礎）只放行場館行事曆的 parser 與每館設定（高雄巨蛋存檔內容不變，由 check-asia-venue-foundation.mjs 鎖住）
-const ASIA_FOUNDATION_FILES = ['src/lib/crawlers/venueCalendar.ts', 'src/lib/crawlers/venueCalendarConfig.ts']
+const ASIA_FOUNDATION_FILES = ['src/lib/crawlers/venueCalendar.ts', 'src/lib/crawlers/venueCalendarConfig.ts',
+  // 亞洲場次 PR 2（台灣四館）只放行新的台灣四館 parser（只讀列表、存檔內容由 check-asia-venues-tw.mjs 鎖住）
+  'src/lib/crawlers/venueCalendarTw.ts']
 
 test('範圍守門：不改爬蟲存檔格式、不新增 migration（072 爬蟲故障提醒除外）', () => {
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
