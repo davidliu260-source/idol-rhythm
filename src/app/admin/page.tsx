@@ -37,7 +37,7 @@ export default async function AdminPage() {
               <p className="text-xs font-semibold text-amber-300">需要管理員登入</p>
               <p className="text-xs text-amber-300/70 leading-snug">
                 {user
-                  ? '您的帳號無後台管理權限。請確認已加入 admin_users 且 is_active = true。'
+                  ? '這個帳號沒有後台權限，請改用管理員帳號登入。'
                   : '請先登入管理員帳號才能使用寫入功能。目前僅顯示只讀預覽。'}
               </p>
               {!user && (

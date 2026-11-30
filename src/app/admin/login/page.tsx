@@ -54,7 +54,7 @@ export default async function AdminLoginPage({
       {/* Notes */}
       <div className="mt-4 flex flex-col gap-1.5">
         <p className="text-[10px] text-muted/50 text-center leading-snug">
-          登入成功後，系統仍會驗證 admin_users 管理員身份。
+          登入後，系統會確認你是不是管理員。
         </p>
         <p className="text-[10px] text-muted/50 text-center leading-snug">
           忘記密碼？<Link href="/forgot-password" className="underline underline-offset-2">重設密碼</Link>，或直接用 Google 登入。
