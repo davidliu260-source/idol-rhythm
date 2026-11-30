@@ -5,6 +5,9 @@ import { ArrowLeft, FileEdit, Lock } from 'lucide-react'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
 import { getCurrentAdmin } from '@/lib/supabase/adminAuth'
 import EditIdolForm from './EditIdolForm'
+import EditIdolSocialLinksForm from './EditIdolSocialLinksForm'
+import type { SocialLinksFormValues } from './socialLinksActions'
+import { isMissingSocialColumnsError } from '@/lib/socialLinks'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -48,6 +51,33 @@ async function getIdolById(id: string): Promise<IdolDetail | null> {
   return data as IdolDetail
 }
 
+// 074 的官方連結另外讀：欄位還不存在時主表單照常可用，小表單顯示「請先貼 074」。
+async function getIdolSocialLinksForAdmin(
+  id: string,
+): Promise<{ available: boolean; values: SocialLinksFormValues }> {
+  const empty: SocialLinksFormValues = { instagram: '', youtube: '', x: '', official_site: '' }
+  const supabase = await getSupabaseServerClient()
+  if (!supabase) return { available: false, values: empty }
+  const { data, error } = await supabase
+    .from('idols')
+    .select('instagram_url, youtube_url, x_url, official_site_url')
+    .eq('id', id)
+    .maybeSingle<{ instagram_url: string | null; youtube_url: string | null; x_url: string | null; official_site_url: string | null }>()
+  if (error) {
+    if (!isMissingSocialColumnsError(error)) console.error('[admin idol social links] read failed', error.code ?? null)
+    return { available: false, values: empty }
+  }
+  return {
+    available: true,
+    values: {
+      instagram: data?.instagram_url ?? '',
+      youtube: data?.youtube_url ?? '',
+      x: data?.x_url ?? '',
+      official_site: data?.official_site_url ?? '',
+    },
+  }
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function AdminEditIdolPage({
@@ -57,9 +87,10 @@ export default async function AdminEditIdolPage({
 }) {
   const { id } = await params
 
-  const [{ isAdmin }, idol] = await Promise.all([
+  const [{ isAdmin }, idol, social] = await Promise.all([
     getCurrentAdmin(),
     getIdolById(id),
+    getIdolSocialLinksForAdmin(id),
   ])
 
   // Guard: non-admin
@@ -165,6 +196,11 @@ export default async function AdminEditIdolPage({
       {/* Form */}
       <div className="px-4">
         <EditIdolForm idolId={id} initial={initial} />
+      </div>
+
+      {/* 074：官方社群連結（另外存檔） */}
+      <div className="px-4 mt-5">
+        <EditIdolSocialLinksForm idolId={id} slug={idol.slug} available={social.available} initial={social.values} />
       </div>
     </div>
   )
