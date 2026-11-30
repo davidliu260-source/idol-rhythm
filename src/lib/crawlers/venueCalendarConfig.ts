@@ -8,8 +8,8 @@
 import type { RegionCode } from '../regions'
 import { REGION_TIME_ZONES } from '../timeZones'
 
-/** 每種網站版型一個 parser；目前只有高雄巨蛋。 */
-export type VenueCalendarParserId = 'kaoarena'
+/** 每種網站版型一個 parser。 */
+export type VenueCalendarParserId = 'kaoarena' | 'tmc' | 'zepp' | 'kpmc' | 'taipei-arena'
 
 export interface VenueCalendarConfig {
   /** crawler_sources.config.venueKey */
@@ -44,8 +44,71 @@ export const KAOARENA_VENUE_CALENDAR: VenueCalendarConfig = {
   categories: ['藝文表演', '演唱會'],
 }
 
+/**
+ * 台灣第一批（亞洲場次 PR 2）。四館都只讀列表頁：只收標題、日期（有就收開演時間）、場館、連結，
+ * 不抓詳情頁、圖片或內文。robots／條款於 2026-11-30 重新確認（見 PR 說明）。
+ */
+export const TMC_VENUE_CALENDAR: VenueCalendarConfig = {
+  venueKey: 'tmc',
+  sourceKey: 'tmc-venue-calendar',
+  listUrl: 'https://www.tmc.taipei/tw/blog/show',
+  parserId: 'tmc',
+  venue: { zh: '臺北流行音樂中心', en: 'Taipei Music Center' },
+  cityZh: '台北',
+  countryCode: 'TW',
+  address: '臺北市南港區市民大道八段99號',
+  locationHints: ['臺北流行音樂中心', '台北流行音樂中心', 'taipeimusiccenter', 'taipeimusiccentre', '市民大道八段99號', '市民大道8段99號'],
+  categories: ['演唱會', '見面會'],
+}
+
+export const ZEPP_NEW_TAIPEI_VENUE_CALENDAR: VenueCalendarConfig = {
+  venueKey: 'zepp-new-taipei',
+  sourceKey: 'zepp-new-taipei-venue-calendar',
+  // 只讀 Zepp 官方的場館行程頁；不抓宏匯廣場（商場）網站。
+  listUrl: 'https://www.zepp.co.jp/hall/newtaipei/schedule/',
+  parserId: 'zepp',
+  venue: { zh: 'Zepp New Taipei', en: 'Zepp New Taipei', ja: 'Zepp New Taipei' },
+  cityZh: '新北',
+  countryCode: 'TW',
+  address: '新北市新莊區新北大道四段3號8樓',
+  locationHints: ['zeppnewtaipei', 'zepp新北', '新北大道四段3號', '新北大道4段3號'],
+  categories: ['live'],
+}
+
+export const KPMC_VENUE_CALENDAR: VenueCalendarConfig = {
+  venueKey: 'kpmc',
+  sourceKey: 'kpmc-venue-calendar',
+  listUrl: 'https://kpmc.com.tw/program/',
+  parserId: 'kpmc',
+  venue: { zh: '高雄流行音樂中心', en: 'Kaohsiung Music Center' },
+  cityZh: '高雄',
+  countryCode: 'TW',
+  address: '高雄市鹽埕區真愛路1號',
+  locationHints: ['高雄流行音樂中心', 'kaohsiungmusiccenter', 'kaohsiungmusiccentre', '真愛路1號'],
+  // 官網分類「表演」（show_category 134）；展覽、課程、市集、其他不收
+  categories: ['表演'],
+}
+
+export const TAIPEI_ARENA_VENUE_CALENDAR: VenueCalendarConfig = {
+  venueKey: 'taipei-arena',
+  sourceKey: 'taipei-arena-venue-calendar',
+  // 官網「已公開(售票/派票)活動」列表（伺服器直接輸出 HTML）
+  listUrl: 'https://www.arena.taipei/News_Photo.aspx?n=2E1489AFE4B1BEA1&sms=F9A95D3F5A5C2C68',
+  parserId: 'taipei-arena',
+  venue: { zh: '臺北小巨蛋', en: 'Taipei Arena' },
+  cityZh: '台北',
+  countryCode: 'TW',
+  address: '臺北市松山區南京東路四段2號',
+  locationHints: ['臺北小巨蛋', '台北小巨蛋', 'taipeiarena', '南京東路四段2號', '南京東路4段2號'],
+  categories: [],
+}
+
 export const VENUE_CALENDARS: Readonly<Record<string, VenueCalendarConfig>> = {
   [KAOARENA_VENUE_CALENDAR.venueKey]: KAOARENA_VENUE_CALENDAR,
+  [TMC_VENUE_CALENDAR.venueKey]: TMC_VENUE_CALENDAR,
+  [ZEPP_NEW_TAIPEI_VENUE_CALENDAR.venueKey]: ZEPP_NEW_TAIPEI_VENUE_CALENDAR,
+  [KPMC_VENUE_CALENDAR.venueKey]: KPMC_VENUE_CALENDAR,
+  [TAIPEI_ARENA_VENUE_CALENDAR.venueKey]: TAIPEI_ARENA_VENUE_CALENDAR,
 }
 
 export function venueCalendarConfig(venueKey: unknown): VenueCalendarConfig | null {

@@ -95,7 +95,10 @@ export async function runVenueCalendarFetcher(
     }
 
     const entries: CalendarEntry[] = []
+    let previousListFetched = false
     for (const url of parser.listPageUrls(venue, today)) {
+      if (previousListFetched && parser.listPageDelayMs) await new Promise((resolve) => setTimeout(resolve, parser.listPageDelayMs))
+      previousListFetched = true
       try {
         const list = parser.parseList(await fetchHtml(url), url, venue)
         result.fetched += list.fetched
@@ -111,10 +114,13 @@ export async function runVenueCalendarFetcher(
     Object.assign(result, counts)
     let previousDetailFetched = false
     for (const { entry, idol } of eligible) {
-      if (previousDetailFetched) await new Promise((resolve) => setTimeout(resolve, 300))
+      if (parser.parseDetail && previousDetailFetched) await new Promise((resolve) => setTimeout(resolve, 300))
       previousDetailFetched = true
       try {
-        const payload = parser.parseDetail(await fetchHtml(entry.sourceUrl), entry, idol.id, source, venue)
+        // 只讀列表的場館不抓詳情頁（只收標題、日期、場館、連結）
+        const payload = parser.parseDetail
+          ? parser.parseDetail(await fetchHtml(entry.sourceUrl), entry, idol.id, source, venue)
+          : parser.fromListEntry!(entry, idol.id, source, venue)
         if (payload.detected_date < today) {
           result.skipped_past++
           continue
@@ -146,7 +152,7 @@ export async function runVenueCalendarFetcher(
             continue
           }
           const { data, error: insertError } = await supabase.from('event_candidates')
-            .insert(payload).select('id').single()
+            .insert(payload as Record<string, unknown>).select('id').single()
           if (insertError?.code === '23505') {
             result.skipped++
             continue

@@ -11,6 +11,7 @@ import { computeContentHash } from './contentHash'
 import type { CrawlerSourceRow } from './crawlerSource'
 import { buildIdolMatchIndex, matchIdolFromTitle, normalizeName, type IdolForMatching } from './idolMatcher'
 import { computeSourceHash } from './sourceHash'
+import { listEntryCandidate, TW_VENUE_PARSERS } from './venueCalendarTw'
 import {
   KAOARENA_VENUE_CALENDAR, venueUtcOffset, type VenueCalendarConfig, type VenueCalendarParserId,
 } from './venueCalendarConfig'
@@ -26,6 +27,15 @@ export interface CalendarEntry {
   category: string
   dateStart: string
   dateEnd: string
+  /** 以下只有「只讀列表」的場館會填（高雄巨蛋不填，存檔內容維持不變） */
+  /** 表演者欄（比對藝人時，標題對不到才用） */
+  performer?: string
+  /** 場館當地開演時間 HH:mm */
+  showTime?: string
+  /** 廳別（例：表演廳、海音館） */
+  hall?: string
+  /** 非連續多日的日期說明（例：12/12、12/13、12/15） */
+  dateLabel?: string
 }
 
 const clean = (text: string) => text.replace(/\s+/g, ' ').trim()
@@ -93,7 +103,8 @@ export function selectVenueEntries(
       '',
     )
     const match = matchIdolFromTitle(title, aliases) ?? matchIdolFromTitle(title, index) ??
-      matchIdolFromTitle(entry.title, aliases) ?? matchIdolFromTitle(entry.title, index)
+      matchIdolFromTitle(entry.title, aliases) ?? matchIdolFromTitle(entry.title, index) ??
+      (entry.performer ? matchIdolFromTitle(entry.performer, aliases) ?? matchIdolFromTitle(entry.performer, index) : null)
     if (match) counts.matched++
     if (entry.dateStart < today) counts.skipped_past++
     else if (!match) counts.skipped_unmatched++
@@ -238,21 +249,25 @@ export function isKaoarenaLocation(...values: (string | null)[]) {
   return isVenueLocation(KAOARENA_VENUE_CALENDAR, ...values)
 }
 
-type VenueCandidate = ReturnType<typeof venueCandidateFromDetail>
+type VenueSource = Pick<CrawlerSourceRow, 'id' | 'source_key' | 'name' | 'parser_type'>
+export type VenueCandidate = ReturnType<typeof venueCandidateFromDetail> | ReturnType<typeof listEntryCandidate>
 
-/** 每種網站版型一個 parser；runVenueCalendarFetcher 依 config.parserId 取用。 */
+/**
+ * 每種網站版型一個 parser；runVenueCalendarFetcher 依 config.parserId 取用。
+ * 有 parseDetail → 逐筆抓詳情頁（高雄巨蛋）；否則用 fromListEntry，只讀列表、不抓詳情頁。
+ */
 export interface VenueCalendarParser {
   /** 這次要抓的列表頁（today 為場館當地日期） */
   listPageUrls(config: VenueCalendarConfig, today: string): string[]
+  /** 列表頁之間的間隔（毫秒）；不填＝不等（高雄巨蛋維持改版前行為） */
+  listPageDelayMs?: number
   parseList(html: string, pageUrl: string, config: VenueCalendarConfig): { fetched: number; entries: CalendarEntry[] }
-  parseDetail(
-    html: string, entry: CalendarEntry, idolId: string,
-    source: Pick<CrawlerSourceRow, 'id' | 'source_key' | 'name' | 'parser_type'>,
-    config: VenueCalendarConfig,
-  ): VenueCandidate
+  parseDetail?(html: string, entry: CalendarEntry, idolId: string, source: VenueSource, config: VenueCalendarConfig): VenueCandidate
+  fromListEntry?(entry: CalendarEntry, idolId: string, source: VenueSource, config: VenueCalendarConfig): VenueCandidate
 }
 
 export const VENUE_CALENDAR_PARSERS: Readonly<Record<VenueCalendarParserId, VenueCalendarParser>> = {
+  ...TW_VENUE_PARSERS,
   kaoarena: {
     // 今年與明年兩頁（與改版前相同）。
     listPageUrls: (config, today) => {
