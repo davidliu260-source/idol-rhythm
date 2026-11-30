@@ -43,7 +43,7 @@
 --         REVOKE 後不必再 GRANT、回填 ON CONFLICT DO NOTHING。
 -- ⚠️ 由 Dave 在 Supabase SQL Editor（idol 專案 rdrthazsonkefggedbjr）手動執行，不是 tgbot。PR merge ≠ 已套用。
 -- 依賴：001（idols、user_follows）、075（本函式）、077（已套用；本 migration 不改它的權限）。
--- 和 076（成員資料）、078（官方動態）互不相依，先後都可以。
+-- 和 076（成員資料）、078（官方動態）、080（收藏與提醒欄位收緊）互不相依，先後都可以。
 -- =============================================================================
 
 BEGIN;

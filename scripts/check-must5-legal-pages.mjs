@@ -46,7 +46,8 @@ test('Dave 已填齊 legal.ts，沒有待填佔位，其他聯絡方式留空並
   assert.equal(LEGAL_FIELD_VALUES.CONTACT_EMAIL, 'support@idolrhythm.com')
   assert.equal(LEGAL_FIELD_VALUES.OTHER_CONTACT, '')
   assert.equal(LEGAL_FIELD_VALUES.EFFECTIVE_DATE, '2026 年 11 月 27 日')
-  assert.equal(LEGAL_FIELD_VALUES.LAST_UPDATED, '2026 年 11 月 27 日')
+  // 藝人主頁豐富化 PR 6：隱私權政策加上「官方動態」嵌入貼文說明，最後更新日期改為 12 月 1 日（生效日不變）
+  assert.equal(LEGAL_FIELD_VALUES.LAST_UPDATED, '2026 年 12 月 1 日')
   assert.match(LEGAL_FIELD_VALUES.MINORS_POLICY, /未滿 18 歲/)
   assert.match(LEGAL_FIELD_VALUES.MINORS_POLICY, /法定代理人同意/)
   assert.equal(LEGAL_FIELD_VALUES.JURISDICTION, '並以臺灣臺北地方法院為第一審管轄法院。')
@@ -100,7 +101,15 @@ test('三頁正文依草稿渲染，已填欄位會顯示，且沒有待填標�
   assert.match(privacy, /<li>Google：/)
   assert.doesNotMatch(privacy, /<p>\s*-\s/)
   assert.match(privacy, /<p><strong>生效日：2026 年 11 月 27 日/)
-  assert.match(privacy, /<p><strong>最後更新日期：2026 年 11 月 27 日/)
+  assert.match(privacy, /<p><strong>最後更新日期：2026 年 12 月 1 日/)
+  // PR 6：官方貼文嵌入（點了才載入）要揭露 cookie、平台與退出方式
+  assert.match(privacy, /藝人頁的「官方動態」（點了才載入的嵌入貼文）/)
+  assert.match(privacy, /按下「載入」之前/)
+  assert.match(privacy, /youtube-nocookie\.com/)
+  assert.match(privacy, /不要按「載入」即可/)
+  assert.match(privacy, /href="https:\/\/privacycenter\.instagram\.com\/policy"/)
+  assert.match(privacy, /href="https:\/\/policies\.google\.com\/privacy"/)
+  assert.match(privacy, /href="https:\/\/x\.com\/privacy"/)
   assert.doesNotMatch(privacy, /生效日：[\s\S]*<\/strong>\s*\n\s*最後更新日期/)
   assert.match(privacy, /臺灣臺北地方法院為第一審管轄法院/)
 

@@ -199,6 +199,16 @@ export default async function AdminEditIdolPage({
         <EditIdolForm idolId={id} initial={initial} />
       </div>
 
+      {/* 078：官方動態（照片牆，獨立頁面） */}
+      <div className="px-4 mt-5">
+        <Link
+          href={`/admin/idols/${id}/embeds`}
+          className="flex min-h-11 items-center justify-center rounded-xl border border-card-border bg-card px-4 py-3 text-sm font-semibold text-text-base hover:border-violet-500/60"
+        >
+          編輯官方動態（照片牆）→
+        </Link>
+      </div>
+
       {/* 074：官方社群連結（另外存檔） */}
       <div className="px-4 mt-5">
         <EditIdolSocialLinksForm idolId={id} status={social.status} initial={social.values} />
