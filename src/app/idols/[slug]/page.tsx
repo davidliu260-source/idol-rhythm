@@ -32,6 +32,7 @@ import clsx from 'clsx'
 import IdolCover from './IdolCover'
 import RelatedIdolsSection from './RelatedIdolsSection'
 import IdolFanStats from './IdolFanStats'
+import IdolOfficialEmbeds from './IdolOfficialEmbeds'
 
 // 與 #253 相同：ISR 5 分鐘。追蹤與訂閱按鈕是 client 元件，伺服器不讀 cookies／登入資料。
 export const revalidate = 300
@@ -222,6 +223,8 @@ export default async function IdolDetailPage({ params }: IdolPageProps) {
         </section>
 
         <PastEventsSection events={pastEvents} idolName={idol.name} />
+
+        <IdolOfficialEmbeds idol={idol} />
 
         <RelatedIdolsSection slug={idol.id} />
       </div>

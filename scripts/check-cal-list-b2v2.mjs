@@ -170,6 +170,8 @@ check('爬蟲、ICS、API、提醒排程、Supabase 與 Vercel 路徑維持分�
     ':(exclude)src/lib/crawlers/venueCalendar.ts', ':(exclude)src/lib/crawlers/venueCalendarConfig.ts',
     // 亞洲場次 PR 2（台灣四館）只放行新的台灣四館 parser（只讀列表、存檔內容由 check-asia-venues-tw.mjs 鎖住）
     ':(exclude)src/lib/crawlers/venueCalendarTw.ts',
+    // 藝人主頁豐富化 PR 6（官方動態照片牆）只放行 migration 078（內容由 check-idol-official-embeds.mjs 鎖住；和 076／077 的放行分開寫）
+    ':(exclude)supabase/migrations/078_idol_media_embeds.sql',
     // 亞洲場次 PR 3（日本四館）只放行新的日本四館 parser（只讀列表、存檔內容由 check-asia-venues-jp.mjs 鎖住）
     ':(exclude)src/lib/crawlers/venueCalendarJp.ts']
   const base = git('merge-base', 'origin/main', 'HEAD').trim()

@@ -283,7 +283,7 @@ test('測試文案清楚；sitemap 不含後台或此路由；沒動 crons／mig
     p === 'package.json' ||
     p === 'package-lock.json' ||
     // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
-    (p.startsWith('supabase/migrations/') && p !== 'supabase/migrations/074_idol_social_links.sql') ||
+    (p.startsWith('supabase/migrations/') && p !== 'supabase/migrations/074_idol_social_links.sql' && p !== 'supabase/migrations/078_idol_media_embeds.sql') || // 078：藝人主頁豐富化 PR 6（官方動態），內容由 check-idol-official-embeds.mjs 鎖住
     p === 'src/middleware.ts' ||
     p.startsWith('src/app/api/cron/') ||
     /(^|\/)\.env/.test(p)

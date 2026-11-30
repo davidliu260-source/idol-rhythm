@@ -488,6 +488,8 @@ test('受保護路徑維持與 origin/main 的 merge base 一致', () => {
     ':(exclude)src/lib/crawlers/venueCalendarTw.ts',
     // 亞洲場次 PR 3（日本四館）只放行新的日本四館 parser（只讀列表、存檔內容由 check-asia-venues-jp.mjs 鎖住）
     ':(exclude)src/lib/crawlers/venueCalendarJp.ts',
+    // 藝人主頁豐富化 PR 6（官方動態照片牆）只放行 migration 078（內容由 check-idol-official-embeds.mjs 鎖住；和 076／077 的放行分開寫）
+    ':(exclude)supabase/migrations/078_idol_media_embeds.sql',
   ]
     // ICS 台北時間：只放行組檔 buildIcs.ts（公開與私人訂閱共用），不是放寬整個 ics 目錄。
   assert.equal(git('diff', '--name-only', base, '--', ...paths), '')
