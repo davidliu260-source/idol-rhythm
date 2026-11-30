@@ -2,52 +2,27 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Play } from 'lucide-react'
-import type { EmbedTarget } from '@/lib/idolEmbeds'
+import { readEmbedHeight, type EmbedTarget } from '@/lib/idolEmbeds'
 
-/** 平台官方嵌入腳本（只在使用者點了之後才插入頁面）。 */
-export const PLATFORM_SCRIPTS = {
-  instagram: 'https://www.instagram.com/embed.js',
-  x: 'https://platform.twitter.com/widgets.js',
-} as const
+type Status = 'idle' | 'loading' | 'ready' | 'slow'
 
-declare global {
-  interface Window {
-    instgrm?: { Embeds?: { process?: () => void } }
-    twttr?: { widgets?: { createTweet?: (id: string, el: HTMLElement, options?: Record<string, unknown>) => Promise<HTMLElement | undefined> } }
-  }
-}
+/** 沒收到平台高度訊息前的預設高度（px）。 */
+const DEFAULT_HEIGHT = { instagram: 640, x: 560 } as const
+/** 這麼久都沒收到高度訊息，就提示可以改到平台看（不會一直轉圈）。 */
+export const EMBED_SLOW_MS = 10_000
 
-const pending = new Map<string, Promise<void>>()
-
-/** 同一支腳本只插一次；失敗會清掉，下次點可以重試。 */
-function loadScriptOnce(src: string): Promise<void> {
-  const existing = pending.get(src)
-  if (existing) return existing
-  const promise = new Promise<void>((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = src
-    script.async = true
-    script.onload = () => resolve()
-    script.onerror = () => {
-      pending.delete(src)
-      script.remove()
-      reject(new Error('script failed'))
-    }
-    document.body.appendChild(script)
-  })
-  pending.set(src, promise)
-  return promise
-}
-
-type Status = 'idle' | 'loading' | 'ready' | 'failed'
+/** 平台嵌入框的權限：可以跑它自己的程式、保有它自己網域的身分、另開新分頁；不能把本站頁面導走、不能自動下載。 */
+const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'
 
 /**
  * 「官方動態」單則卡片（藝人主頁豐富化 PR 6）。
  * 點擊前：只有本站自己畫的卡片（平台名稱＋按鈕＋純文字連結），不載入任何第三方腳本、iframe 或縮圖。
- * 點擊後：
- * - YouTube：官方嵌入播放器，用 youtube-nocookie.com（加強隱私模式）。
- * - Instagram：官方嵌入碼（blockquote＋embed.js）。
- * - X：官方 X for Websites（widgets.js 的 createTweet，dnt: true），不自己用 iframe 包。
+ * 點擊後：放一個平台自己網域的嵌入框（iframe）。本站頁面裡**不插入任何第三方 <script>**，
+ * 平台的程式只在它自己的網域裡執行，讀不到本站的 cookie、localStorage 或登入狀態。
+ * - YouTube：youtube-nocookie.com（加強隱私模式）官方播放器。
+ * - Instagram：官方嵌入頁（/embed/captioned/）。
+ * - X：官方嵌入頁（platform.twitter.com/embed/Tweet.html，dnt=true）。
+ * IG／X 的高度由平台嵌入框用 postMessage 告知；只接受該平台網域、而且來自這個 iframe 的訊息，只讀一個數字。
  */
 export default function OfficialEmbedCard({
   target,
@@ -61,55 +36,30 @@ export default function OfficialEmbedCard({
   accentColor: string
 }) {
   const [status, setStatus] = useState<Status>('idle')
-  const containerRef = useRef<HTMLDivElement>(null)
-  const startedRef = useRef(false)
-  const mountedRef = useRef(true)
+  const [height, setHeight] = useState<number | null>(null)
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  const started = status !== 'idle'
+  const { platform, origin } = target
 
   useEffect(() => {
-    mountedRef.current = true
+    if (!started || platform === 'youtube') return
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== origin) return
+      if (!frameRef.current || event.source !== frameRef.current.contentWindow) return
+      const next = readEmbedHeight(platform, event.data)
+      if (next === null) return
+      setHeight(next)
+      setStatus('ready')
+    }
+    window.addEventListener('message', onMessage)
+    const timer = window.setTimeout(() => {
+      setStatus((current) => (current === 'loading' ? 'slow' : current))
+    }, EMBED_SLOW_MS)
     return () => {
-      mountedRef.current = false
+      window.removeEventListener('message', onMessage)
+      window.clearTimeout(timer)
     }
-  }, [])
-
-  useEffect(() => {
-    // 只跑一次（開發模式 StrictMode 會重跑 effect）
-    if (status !== 'loading' || target.platform === 'youtube' || startedRef.current) return
-    const el = containerRef.current
-    if (!el) return
-    startedRef.current = true
-    const run = async () => {
-      try {
-        if (target.platform === 'instagram') {
-          // 官方嵌入碼的 blockquote 由這裡用 DOM 建立（容器沒有 React 子節點，embed.js 換成 iframe 時不會和 React 衝突）
-          {
-            const quote = document.createElement('blockquote')
-            quote.className = 'instagram-media'
-            quote.setAttribute('data-instgrm-permalink', target.permalink)
-            quote.setAttribute('data-instgrm-version', '14')
-            quote.style.cssText = 'margin:0;max-width:540px;min-width:0;width:100%;background:#fff;border:0;border-radius:12px'
-            const link = document.createElement('a')
-            link.href = target.openUrl
-            link.target = '_blank'
-            link.rel = 'noopener noreferrer nofollow'
-            link.textContent = `${idolName} 的 Instagram 官方貼文`
-            quote.appendChild(link)
-            el.appendChild(quote)
-          }
-          await loadScriptOnce(PLATFORM_SCRIPTS.instagram)
-          window.instgrm?.Embeds?.process?.()
-        } else {
-          await loadScriptOnce(PLATFORM_SCRIPTS.x)
-          const created = await window.twttr?.widgets?.createTweet?.(target.statusId, el, { dnt: true, theme: 'dark', align: 'center' })
-          if (!created) throw new Error('tweet not rendered')
-        }
-        if (mountedRef.current) setStatus('ready')
-      } catch {
-        if (mountedRef.current) setStatus('failed')
-      }
-    }
-    void run()
-  }, [status, target, idolName])
+  }, [started, platform, origin])
 
   const openLink = (
     <a
@@ -127,7 +77,7 @@ export default function OfficialEmbedCard({
   if (status === 'idle') {
     return (
       <div className="rounded-2xl border border-white/10 bg-black/20 p-4" style={{ borderLeftColor: accentColor, borderLeftWidth: 4 }}>
-        <p className="text-sm font-semibold text-white/90">{idolName} 的 {platformLabel} 官方貼文</p>
+        <p className="text-sm font-semibold text-white/90">{idolName} 的 {platformLabel} 貼文</p>
         <p className="mt-1 text-xs leading-relaxed text-white/55">
           點了才會向 {platformLabel} 載入，載入後 {platformLabel} 可能會設定 cookie 或記錄你看過這則貼文。
         </p>
@@ -146,12 +96,12 @@ export default function OfficialEmbedCard({
     )
   }
 
-  if (target.platform === 'youtube') {
+  if (platform === 'youtube') {
     return (
       <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
         <iframe
           src={target.src}
-          title={`${idolName} 的 YouTube 官方影片`}
+          title={`${idolName} 的 YouTube 影片`}
           className="aspect-video w-full"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           referrerPolicy="strict-origin-when-cross-origin"
@@ -164,11 +114,19 @@ export default function OfficialEmbedCard({
 
   return (
     <div className="rounded-2xl border border-white/10 bg-black/20 p-2">
-      {/* 這個容器刻意沒有 React 子節點：嵌入內容由平台官方腳本放進來 */}
-      <div ref={containerRef} className="flex justify-center [&_iframe]:max-w-full" />
-      {status === 'loading' && <p className="px-2 py-2 text-xs text-white/55">載入中…</p>}
-      {status === 'failed' && (
-        <p className="px-2 py-2 text-xs text-white/60">載入失敗（貼文可能已刪除、改成不公開，或被瀏覽器擋下）。</p>
+      <div className="flex justify-center">
+        <iframe
+          ref={frameRef}
+          src={target.src}
+          title={`${idolName} 的 ${platformLabel} 貼文`}
+          className="w-full max-w-[550px] rounded-xl border-0 bg-white"
+          style={{ height: height ?? DEFAULT_HEIGHT[platform] }}
+          sandbox={FRAME_SANDBOX}
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      </div>
+      {status === 'slow' && (
+        <p className="px-2 pt-2 text-xs text-white/60">看不到內容嗎？貼文可能已刪除、改成不公開，或被瀏覽器的追蹤保護擋下，可以改到 {platformLabel} 看。</p>
       )}
       <div className="px-2">{openLink}</div>
     </div>

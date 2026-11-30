@@ -14,6 +14,8 @@
 --     instagram／x：網址裡的帳號必須等於該藝人在 074 填的 instagram_url／x_url 帳號（不分大小寫）。
 --     youtube：該藝人必須已填 074 的 youtube_url（影片網址看不出頻道；頻道比對由後台存檔時向 YouTube 官方 oEmbed 確認）。
 --     沒填對應的官方帳號就不能新增該平台的貼文。
+--   注意：這裡只能比對「網址字串裡的帳號」，擋得住誤貼、擋不住刻意偽造（IG／X 換掉網址裡的帳號仍會顯示同一則貼文）。
+--     X、YouTube 另由後台存檔時向平台官方 oEmbed 確認真正的作者；IG 沒有免金鑰的確認方式，靠管理員把關。
 --
 -- 權限：
 --   - RLS 開啟。
@@ -136,29 +138,29 @@ CREATE POLICY "idol_media_embeds: admin_users select"
   ON public.idol_media_embeds
   FOR SELECT
   TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid() AND a.is_active = true));
+  USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = (SELECT auth.uid()) AND a.is_active = true));
 
 DROP POLICY IF EXISTS "idol_media_embeds: admin_users insert" ON public.idol_media_embeds;
 CREATE POLICY "idol_media_embeds: admin_users insert"
   ON public.idol_media_embeds
   FOR INSERT
   TO authenticated
-  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid() AND a.is_active = true));
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = (SELECT auth.uid()) AND a.is_active = true));
 
 DROP POLICY IF EXISTS "idol_media_embeds: admin_users update" ON public.idol_media_embeds;
 CREATE POLICY "idol_media_embeds: admin_users update"
   ON public.idol_media_embeds
   FOR UPDATE
   TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid() AND a.is_active = true))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid() AND a.is_active = true));
+  USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = (SELECT auth.uid()) AND a.is_active = true))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = (SELECT auth.uid()) AND a.is_active = true));
 
 DROP POLICY IF EXISTS "idol_media_embeds: admin_users delete" ON public.idol_media_embeds;
 CREATE POLICY "idol_media_embeds: admin_users delete"
   ON public.idol_media_embeds
   FOR DELETE
   TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid() AND a.is_active = true));
+  USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = (SELECT auth.uid()) AND a.is_active = true));
 
 -- 表權限：先全部收回（Supabase 對新表預設全開），再只給需要的
 REVOKE ALL ON TABLE public.idol_media_embeds FROM PUBLIC, anon, authenticated, service_role;

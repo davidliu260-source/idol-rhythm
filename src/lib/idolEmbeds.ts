@@ -147,8 +147,9 @@ export function isFromOfficialAccount(parsed: ParsedEmbedUrl, accounts: Official
 }
 
 /**
- * YouTube 頻道比對用的代號：074 的頻道網址（@帳號、c/名稱、user/名稱、channel/UC…）
- * 和 oEmbed 回的 author_url（通常是 https://www.youtube.com/@帳號）都轉成小寫代號再比。
+ * YouTube 頻道比對用的代號：074 的頻道網址和 oEmbed 回的 author_url 都轉成「類型:小寫名稱」再比。
+ * @帳號、c/名稱、user/名稱、channel/UC… 是不同的名稱空間（同名不代表同一個頻道），所以各自加前綴，不混在一起比。
+ * oEmbed 的 author_url 通常是 @帳號；074 填的不是 @帳號時，後台會請管理員改填 @帳號格式。
  */
 export function youtubeChannelKey(url: string | null | undefined): string | null {
   if (typeof url !== 'string') return null
@@ -156,8 +157,10 @@ export function youtubeChannelKey(url: string | null | undefined): string | null
     .trim()
     .match(/^https:\/\/(?:www\.|m\.)?youtube\.com\/(?:@([A-Za-z0-9._-]{3,100})|c\/([A-Za-z0-9._-]{1,100})|user\/([A-Za-z0-9._-]{1,100})|channel\/(UC[A-Za-z0-9_-]{22}))\/?$/)
   if (!match) return null
-  if (match[4]) return `channel:${match[4]}`
-  return (match[1] ?? match[2] ?? match[3]).toLowerCase()
+  if (match[1]) return `handle:${match[1].toLowerCase()}`
+  if (match[2]) return `c:${match[2].toLowerCase()}`
+  if (match[3]) return `user:${match[3].toLowerCase()}`
+  return `channel:${match[4]}`
 }
 
 /** 前台用：資料列 → 貼文；格式不對的直接丟掉。 */
@@ -181,23 +184,75 @@ export function selectOfficialEmbeds(embeds: IdolEmbed[], accounts: OfficialAcco
     .slice(0, EMBEDS_PAGE_LIMIT)
 }
 
-/** 點擊後才用到的嵌入資訊（給 client 元件）。 */
-export type EmbedTarget =
-  | { platform: 'youtube'; src: string; openUrl: string }
-  | { platform: 'instagram'; permalink: string; openUrl: string }
-  | { platform: 'x'; statusId: string; openUrl: string }
+/**
+ * 點擊後才用到的嵌入資訊（給 client 元件）。
+ * 三個平台都用「平台自己網域的嵌入框（iframe）」顯示：平台的程式只在它自己的網域裡執行，
+ * 讀不到本站的 cookie、localStorage 或登入狀態（不在本站頁面插入任何第三方 <script>）。
+ */
+export interface EmbedTarget {
+  platform: EmbedPlatform
+  /** iframe 網址（平台官方嵌入頁） */
+  src: string
+  /** iframe 的來源網域：只接受這個網域送來的高度訊息 */
+  origin: string
+  /** 「到平台看這則」的純文字連結 */
+  openUrl: string
+}
+
+export const EMBED_ORIGINS = {
+  youtube: 'https://www.youtube-nocookie.com',
+  instagram: 'https://www.instagram.com',
+  x: 'https://platform.twitter.com',
+} as const satisfies Record<EmbedPlatform, string>
 
 export function embedTarget(embed: IdolEmbed): EmbedTarget | null {
   const parsed = parseEmbedUrl(embed.platform, embed.postUrl)
   if (!parsed) return null
   if (parsed.platform === 'youtube') {
     // youtube-nocookie：YouTube 官方的「加強隱私模式」網域
-    return { platform: 'youtube', src: `https://www.youtube-nocookie.com/embed/${parsed.videoId}?autoplay=1&rel=0`, openUrl: parsed.url }
+    return { platform: 'youtube', src: `${EMBED_ORIGINS.youtube}/embed/${parsed.videoId}?autoplay=1&rel=0`, origin: EMBED_ORIGINS.youtube, openUrl: parsed.url }
   }
   if (parsed.platform === 'instagram') {
-    return { platform: 'instagram', permalink: `https://www.instagram.com/${parsed.kind}/${parsed.code}/`, openUrl: parsed.url }
+    // Instagram 官方嵌入頁（就是官方 embed.js 會產生的那個 iframe；本站不載 embed.js）
+    return { platform: 'instagram', src: `${EMBED_ORIGINS.instagram}/${parsed.kind}/${parsed.code}/embed/captioned/`, origin: EMBED_ORIGINS.instagram, openUrl: parsed.url }
   }
-  return { platform: 'x', statusId: parsed.statusId, openUrl: parsed.url }
+  // X 官方嵌入頁（就是官方 widgets.js 會產生的那個 iframe；本站不載 widgets.js）；dnt=true：不用於個人化
+  return { platform: 'x', src: `${EMBED_ORIGINS.x}/embed/Tweet.html?id=${parsed.statusId}&dnt=true&theme=dark`, origin: EMBED_ORIGINS.x, openUrl: parsed.url }
+}
+
+export const EMBED_HEIGHT_MIN = 150
+export const EMBED_HEIGHT_MAX = 2000
+
+/**
+ * 讀平台嵌入框送來的高度訊息（只取一個數字，其餘內容一律不用）：
+ * - Instagram：{"type":"MEASURE","details":{"height":N}}（字串或物件）
+ * - X：{"twttr.embed":{"method":"twttr.private.resize","params":[{"height":N}]}}
+ * 格式不符、不是有限數字都回 null；數字限制在 EMBED_HEIGHT_MIN～MAX。
+ */
+export function readEmbedHeight(platform: EmbedPlatform, data: unknown): number | null {
+  let value: unknown = data
+  if (typeof value === 'string') {
+    if (value.length > 20_000) return null
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+  if (!value || typeof value !== 'object') return null
+  let height: unknown = null
+  if (platform === 'instagram') {
+    const msg = value as { type?: unknown; details?: { height?: unknown } | null }
+    if (msg.type === 'MEASURE' && msg.details && typeof msg.details === 'object') height = msg.details.height
+  } else if (platform === 'x') {
+    const msg = (value as Record<string, unknown>)['twttr.embed'] as { method?: unknown; params?: unknown } | undefined
+    if (msg && typeof msg === 'object' && msg.method === 'twttr.private.resize' && Array.isArray(msg.params)) {
+      const first = msg.params[0] as { height?: unknown } | undefined
+      if (first && typeof first === 'object') height = first.height
+    }
+  }
+  if (typeof height !== 'number' || !Number.isFinite(height)) return null
+  return Math.min(EMBED_HEIGHT_MAX, Math.max(EMBED_HEIGHT_MIN, Math.round(height)))
 }
 
 export interface IdolEmbedValues {

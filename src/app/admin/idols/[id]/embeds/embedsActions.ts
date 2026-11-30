@@ -9,10 +9,12 @@ import {
   isFromOfficialAccount,
   isMissingEmbedsTableError,
   normalizeIdolEmbedInput,
+  officialHandle,
   youtubeChannelKey,
   type IdolEmbedInput,
 } from '@/lib/idolEmbeds'
 import { lookupYoutubeChannelKey } from './youtubeChannel'
+import { lookupXAuthorHandle } from './xAuthor'
 
 type ActionResult = { ok: true } | { error: string }
 
@@ -83,10 +85,18 @@ export async function createIdolEmbed(idolId: string, input: IdolEmbedInput): Pr
     if ('error' in lookup) return { error: lookup.error }
     if (lookup.key !== officialKey) {
       return {
-        error: officialKey.startsWith('channel:')
-          ? '無法用 channel/UC… 格式比對頻道：請在官方社群連結改用 https://www.youtube.com/@帳號 的格式後再試。'
+        error: !officialKey.startsWith('handle:')
+          ? '官方 YouTube 頻道請改用 https://www.youtube.com/@帳號 的格式（c/、user/、channel/ 格式無法和影片頻道比對），改好後再試。'
           : `這支影片不是官方 YouTube 頻道（${accounts.youtubeUrl}）發的；只收官方頻道本人上傳的影片。`,
       }
+    }
+  }
+  if (parsed.platform === 'x') {
+    // X 網址裡的帳號可以亂填（只看數字 ID），所以再向 X 官方 oEmbed 確認真正的作者
+    const lookup = await lookupXAuthorHandle(parsed.url)
+    if ('error' in lookup) return { error: lookup.error }
+    if (lookup.handle === null || lookup.handle !== officialHandle('x', accounts.xUrl)) {
+      return { error: `這則貼文實際上不是官方 X 帳號（${accounts.xUrl}）發的；只收官方帳號本人發的貼文。` }
     }
   }
   const { data, error } = await ready.supabase

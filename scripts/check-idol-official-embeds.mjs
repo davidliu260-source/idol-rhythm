@@ -51,6 +51,8 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://supabase.invalid'
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-for-check-only'
 let response = () => [200, []]
 let oembed = () => [200, {}]
+let xoembed = () => [200, {}]
+const xoembedRequests = []
 const requests = []
 const oembedRequests = []
 function hangOrRespond(status, body, init) {
@@ -77,6 +79,11 @@ globalThis.fetch = async (input, init) => {
     const [status, body] = oembed()
     return hangOrRespond(status, body, init)
   }
+  if (url.hostname === 'publish.x.com' && url.pathname === '/oembed') {
+    xoembedRequests.push({ url, init })
+    const [status, body] = xoembed()
+    return hangOrRespond(status, body, init)
+  }
   throw new Error(`unexpected fetch ${url.href}`)
 }
 const originalWarn = console.warn
@@ -86,6 +93,7 @@ console.warn = (...args) => { warnings.push(args.join(' ')) }
 const lib = await import('../src/lib/idolEmbeds.ts')
 const fetcher = await import('../src/app/idols/[slug]/embeds.ts')
 const yt = await import('../src/app/admin/idols/[id]/embeds/youtubeChannel.ts')
+const xa = await import('../src/app/admin/idols/[id]/embeds/xAuthor.ts')
 
 await check('網址解析：只認平台正式網域，統一格式；IG 要有帳號、X 轉成 x.com、YouTube 轉成 watch?v=', () => {
   const p = lib.parseEmbedUrl
@@ -129,10 +137,11 @@ await check('官方帳號：IG／X 帳號不分大小寫要等於 074 欄位；�
   assert.equal(lib.officialHandle('instagram', 'https://www.instagram.com/p/'), null)
 })
 
-await check('YouTube 頻道代號：@帳號、c/、user/ 小寫比對；channel/UC 另外標記', () => {
-  assert.equal(lib.youtubeChannelKey('https://www.youtube.com/@TWICE'), 'twice')
-  assert.equal(lib.youtubeChannelKey('https://www.youtube.com/c/twice'), 'twice')
-  assert.equal(lib.youtubeChannelKey('https://www.youtube.com/user/JYPEntertainment/'), 'jypentertainment')
+await check('YouTube 頻道代號：@帳號、c/、user/、channel/UC 各自加前綴（不同名稱空間不混比），名稱小寫', () => {
+  assert.equal(lib.youtubeChannelKey('https://www.youtube.com/@TWICE'), 'handle:twice')
+  assert.equal(lib.youtubeChannelKey('https://www.youtube.com/c/twice'), 'c:twice')
+  assert.equal(lib.youtubeChannelKey('https://www.youtube.com/user/JYPEntertainment/'), 'user:jypentertainment')
+  assert.notEqual(lib.youtubeChannelKey('https://www.youtube.com/c/twice'), lib.youtubeChannelKey('https://www.youtube.com/@twice'))
   assert.equal(lib.youtubeChannelKey('https://www.youtube.com/channel/UCOmHUn--16B90oW2L6FRR3A'), 'channel:UCOmHUn--16B90oW2L6FRR3A')
   assert.equal(lib.youtubeChannelKey('https://evil.com/@TWICE'), null)
 })
@@ -164,9 +173,9 @@ await check('前台挑選與嵌入資訊：只留官方帳號、最多 12 則、
   const many = Array.from({ length: 20 }, (_, i) => ({ id: String(i), platform: 'x', postUrl: `https://x.com/JYPETWICE/status/1234567890${100 + i}`, sortOrder: i }))
   assert.equal(lib.selectOfficialEmbeds(many, accounts).length, lib.EMBEDS_PAGE_LIMIT)
   assert.equal(lib.EMBEDS_PAGE_LIMIT, 12)
-  assert.deepEqual(lib.embedTarget(embeds[0]), { platform: 'youtube', src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0', openUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })
-  assert.deepEqual(lib.embedTarget({ id: 'z', platform: 'instagram', postUrl: 'https://www.instagram.com/twicetagram/reel/CxYz12345/', sortOrder: 0 }), { platform: 'instagram', permalink: 'https://www.instagram.com/reel/CxYz12345/', openUrl: 'https://www.instagram.com/twicetagram/reel/CxYz12345/' })
-  assert.deepEqual(lib.embedTarget(embeds[1]), { platform: 'x', statusId: '1234567890123', openUrl: 'https://x.com/JYPETWICE/status/1234567890123' })
+  assert.equal(lib.embedTarget(embeds[0]).src, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0')
+  assert.equal(lib.embedTarget({ id: 'z', platform: 'instagram', postUrl: 'https://www.instagram.com/twicetagram/reel/CxYz12345/', sortOrder: 0 }).src, 'https://www.instagram.com/reel/CxYz12345/embed/captioned/')
+  assert.equal(lib.embedTarget(embeds[1]).src, 'https://platform.twitter.com/embed/Tweet.html?id=1234567890123&dnt=true&theme=dark')
 })
 
 await check('078 未貼判斷：42P01／PGRST205／PGRST200 算；權限錯誤不算', () => {
@@ -217,7 +226,7 @@ await check('078 未貼回空陣列不記警告；其他錯誤只記代碼；卡
 await check('YouTube 頻道確認：只呼叫官方 oEmbed、只讀 author_url；不允許嵌入／找不到／逾時都回錯誤', async () => {
   oembed = () => [200, { author_url: 'https://www.youtube.com/@TWICE', title: 't', thumbnail_url: 'https://i.ytimg.com/x.jpg' }]
   oembedRequests.length = 0
-  assert.deepEqual(await yt.lookupYoutubeChannelKey('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), { key: 'twice' })
+  assert.deepEqual(await yt.lookupYoutubeChannelKey('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), { key: 'handle:twice' })
   const call = oembedRequests.at(-1)
   assert.equal(call.url.origin + call.url.pathname, 'https://www.youtube.com/oembed')
   assert.equal(call.url.searchParams.get('url'), 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
@@ -237,6 +246,57 @@ await check('YouTube 頻道確認：只呼叫官方 oEmbed、只讀 author_url�
   assert.equal(yt.YOUTUBE_OEMBED_TIMEOUT_MS, 5000)
   const src = stripComments(read('src/app/admin/idols/[id]/embeds/youtubeChannel.ts'))
   assert.doesNotMatch(src, /thumbnail|title|html|insert|update|supabase/i, '不使用、不存 oEmbed 的其他內容')
+})
+await check('X 作者確認：只呼叫官方 oEmbed、只讀 author_url；網址帳號亂填也會回真正作者；找不到／逾時都回錯誤', async () => {
+  xoembed = () => [200, { author_url: 'https://x.com/JYPETWICE', author_name: 'TWICE', html: '<blockquote>' }]
+  xoembedRequests.length = 0
+  assert.deepEqual(await xa.lookupXAuthorHandle('https://x.com/JYPETWICE/status/1234567890123'), { handle: 'jypetwice' })
+  const call = xoembedRequests.at(-1)
+  assert.equal(call.url.origin + call.url.pathname, 'https://publish.x.com/oembed')
+  assert.equal(call.url.searchParams.get('url'), 'https://x.com/JYPETWICE/status/1234567890123')
+  assert.equal(call.url.searchParams.get('omit_script'), '1')
+  assert.equal(call.url.searchParams.get('dnt'), 'true')
+  assert.equal(call.init.redirect, 'error')
+  assert.doesNotMatch(JSON.stringify(call.init.headers ?? {}), /cookie|authorization/i)
+  xoembed = () => [200, { author_url: 'https://twitter.com/someone_else' }]
+  assert.deepEqual(await xa.lookupXAuthorHandle('https://x.com/JYPETWICE/status/1234567890123'), { handle: 'someone_else' })
+  xoembed = () => [200, {}]
+  assert.deepEqual(await xa.lookupXAuthorHandle('https://x.com/JYPETWICE/status/1234567890123'), { handle: null })
+  xoembed = () => [404, {}]
+  assert.ok('error' in (await xa.lookupXAuthorHandle('https://x.com/JYPETWICE/status/1234567890123')))
+  xoembed = () => [403, {}]
+  assert.ok('error' in (await xa.lookupXAuthorHandle('https://x.com/JYPETWICE/status/1234567890123')))
+  xoembed = () => ['hang']
+  const keepAlive = setTimeout(() => {}, 10_000)
+  try {
+    assert.ok('error' in (await xa.lookupXAuthorHandle('https://x.com/JYPETWICE/status/1234567890123')))
+  } finally {
+    clearTimeout(keepAlive)
+  }
+  assert.equal(xa.X_OEMBED_TIMEOUT_MS, 5000)
+  const src = stripComments(read('src/app/admin/idols/[id]/embeds/xAuthor.ts'))
+  assert.doesNotMatch(src, /thumbnail|title|html|insert|update|supabase|author_name/i, '不使用、不存 oEmbed 的其他內容')
+})
+
+await check('嵌入目標：三個平台都是平台自己網域的 iframe 網址；高度訊息只取數字並限制範圍', () => {
+  const t = (platform, url) => lib.embedTarget({ id: 'e', platform, postUrl: lib.parseEmbedUrl(platform, url).url, sortOrder: 0 })
+  assert.deepEqual(t('youtube', 'https://youtu.be/dQw4w9WgXcQ'), { platform: 'youtube', src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0', origin: 'https://www.youtube-nocookie.com', openUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })
+  assert.deepEqual(t('instagram', 'https://www.instagram.com/twicetagram/reel/CxYz12345/'), { platform: 'instagram', src: 'https://www.instagram.com/reel/CxYz12345/embed/captioned/', origin: 'https://www.instagram.com', openUrl: 'https://www.instagram.com/twicetagram/reel/CxYz12345/' })
+  assert.deepEqual(t('x', 'https://twitter.com/JYPETWICE/status/1234567890123'), { platform: 'x', src: 'https://platform.twitter.com/embed/Tweet.html?id=1234567890123&dnt=true&theme=dark', origin: 'https://platform.twitter.com', openUrl: 'https://x.com/JYPETWICE/status/1234567890123' })
+  const h = lib.readEmbedHeight
+  assert.equal(h('instagram', '{"type":"MEASURE","details":{"height":753}}'), 753)
+  assert.equal(h('instagram', { type: 'MEASURE', details: { height: 99999 } }), lib.EMBED_HEIGHT_MAX)
+  assert.equal(h('instagram', { type: 'MEASURE', details: { height: 3 } }), lib.EMBED_HEIGHT_MIN)
+  assert.equal(h('instagram', { type: 'LOADING', details: {} }), null)
+  assert.equal(h('instagram', { type: 'MEASURE', details: { height: '500' } }), null)
+  assert.equal(h('instagram', 'not json'), null)
+  assert.equal(h('x', { 'twttr.embed': { method: 'twttr.private.resize', params: [{ height: 612.4, width: 550 }] } }), 612)
+  assert.equal(h('x', JSON.stringify({ 'twttr.embed': { method: 'twttr.private.resize', params: [{ height: 400 }] } })), 400)
+  assert.equal(h('x', { 'twttr.embed': { method: 'twttr.private.initialized', params: [{}] } }), null)
+  assert.equal(h('x', { 'twttr.embed': { method: 'twttr.private.resize', params: [{ height: Infinity }] } }), null)
+  assert.equal(h('x', { type: 'MEASURE', details: { height: 500 } }), null, '平台格式不能混用')
+  assert.equal(h('youtube', { type: 'MEASURE', details: { height: 500 } }), null)
+  assert.equal(h('instagram', 'x'.repeat(30_000)), null)
 })
 console.warn = originalWarn
 
@@ -290,7 +350,7 @@ await check('078：RLS 開、公開只讀上架貼文且藝人上架、admin 才
   const pub = body.slice(body.indexOf('CREATE POLICY "idol_media_embeds: public read active"'), body.indexOf('DROP POLICY IF EXISTS "idol_media_embeds: admin_users select"'))
   assert.match(pub, /FOR SELECT\s+TO anon, authenticated/)
   assert.match(pub, /is_active = true\s+AND EXISTS \(SELECT 1 FROM public\.idols i WHERE i\.id = idol_media_embeds\.idol_id AND i\.is_active = true\)/)
-  const admin = 'EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid() AND a.is_active = true)'
+  const admin = 'EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = (SELECT auth.uid()) AND a.is_active = true)'
   for (const op of ['select', 'insert', 'update', 'delete']) {
     const start = body.indexOf(`CREATE POLICY "idol_media_embeds: admin_users ${op}"`)
     assert.ok(start > 0, `缺 admin ${op} policy`)
@@ -325,15 +385,21 @@ await check('點了才載入：伺服器元件與點擊前不輸出任何第三�
   const idleBlock = card.slice(idleStart, card.indexOf('\n  }\n', idleStart))
   assert.doesNotMatch(idleBlock, /<iframe|<img|<script|src=/)
   assert.match(idleBlock, /onClick=\{\(\) => setStatus\('loading'\)\}/)
-  // 腳本只在 effect 裡、status 為 loading（使用者點了之後）才插入
-  const effect = card.slice(card.indexOf("if (status !== 'loading'"), card.indexOf('void run()'))
-  assert.match(effect, /loadScriptOnce\(PLATFORM_SCRIPTS\.instagram\)/)
-  assert.match(effect, /loadScriptOnce\(PLATFORM_SCRIPTS\.x\)/)
-  assert.match(effect, /createTweet\?\.\(target\.statusId, el, \{ dnt: true/)
-  assert.equal((card.match(/https:\/\//g) ?? []).length, 2, '只有兩支官方腳本網址寫在元件裡')
-  assert.match(card, /instagram: 'https:\/\/www\.instagram\.com\/embed\.js'/)
-  assert.match(card, /x: 'https:\/\/platform\.twitter\.com\/widgets\.js'/)
-  assert.doesNotMatch(card, /<img|<Image[\s/>]|ytimg|thumbnail|next\/script|dangerouslySetInnerHTML|innerHTML/)
+  // 本站頁面不插入任何第三方腳本：三個平台都用平台自己網域的 iframe（IG／X 加 sandbox，不能把本站頁面導走）
+  assert.doesNotMatch(card, /<script|createElement\(|appendChild|widgets\.js|embed\.js|instgrm|twttr\.widgets|createTweet/)
+  assert.equal((card.match(/https:\/\//g) ?? []).length, 0, '嵌入網址集中在 src/lib/idolEmbeds.ts')
+  assert.equal((card.match(/<iframe/g) ?? []).length, 2)
+  assert.equal((card.match(/src=\{target\.src\}/g) ?? []).length, 2)
+  assert.match(card, /const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'/)
+  assert.match(card, /sandbox=\{FRAME_SANDBOX\}/)
+  assert.doesNotMatch(card, /allow-top-navigation|allow-downloads|allow-forms/)
+  // 高度訊息：只收該平台網域、而且是這個 iframe 送來的；不會一直轉圈
+  const handler = card.slice(card.indexOf('const onMessage'), card.indexOf("window.addEventListener('message'"))
+  assert.match(handler, /if \(event\.origin !== origin\) return/)
+  assert.match(handler, /event\.source !== frameRef\.current\.contentWindow\) return/)
+  assert.match(handler, /readEmbedHeight\(platform, event\.data\)/)
+  assert.match(card, /window\.removeEventListener\('message', onMessage\)/)
+  assert.match(card, /EMBED_SLOW_MS = 10_000/)
   assert.match(card, /referrerPolicy="strict-origin-when-cross-origin"/)
 })
 
@@ -371,6 +437,8 @@ await check('後台：先驗 admin、官方帳號檢查在寫入前、只改順�
   const insertAt = create.indexOf(".from('idol_media_embeds')")
   assert.ok(create.indexOf('isFromOfficialAccount(parsed, accounts)') < insertAt, '寫入前先比對官方帳號')
   assert.ok(create.indexOf('lookupYoutubeChannelKey(parsed.url)') < insertAt, 'YouTube 寫入前先確認頻道')
+  assert.ok(create.indexOf('lookupXAuthorHandle(parsed.url)') > 0 && create.indexOf('lookupXAuthorHandle(parsed.url)') < insertAt, 'X 寫入前先確認作者')
+  assert.match(create, /lookup\.handle === null \|\| lookup\.handle !== officialHandle\('x', accounts\.xUrl\)/)
   assert.match(create, /\.insert\(\{ idol_id: idolId, \.\.\.value \}\)/)
   const update = action.slice(action.indexOf('export async function updateIdolEmbed'), action.indexOf('export async function deleteIdolEmbed'))
   assert.match(update, /\.update\(\{ sort_order: [^}]+, is_active: input\.isActive \}\)/)
@@ -388,6 +456,14 @@ await check('後台：先驗 admin、官方帳號檢查在寫入前、只改順�
   for (const f of ['src/lib/idolEmbeds.ts', 'src/app/idols/[slug]/embeds.ts', 'src/app/admin/idols/[id]/embeds/embedsActions.ts', 'src/app/admin/idols/[id]/embeds/page.tsx']) {
     assert.doesNotMatch(stripComments(read(f)), /added_by|migrations\//, f)
   }
+})
+
+await check('隱私權政策：說明用平台自己網域的嵌入框、讀不到本站登入狀態、只送網域、由管理員挑選', () => {
+  const legal = read('src/lib/legal.ts')
+  for (const text of ['平台自己網域的嵌入框（iframe）', '讀不到你在本網站的登入狀態', '只送出網域，不送完整頁面網址', '由本網站管理員從藝人的官方帳號挑選']) {
+    assert.ok(legal.includes(text), text)
+  }
+  assert.ok(!legal.includes('平台官方的嵌入程式'), '舊說法要拿掉')
 })
 
 await check('migration 編號：078 只有這一支', () => {

@@ -24,6 +24,8 @@ interface IdolRow {
   x_url: string | null
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 type EmbedsLoad = { status: 'ok'; embeds: AdminEmbed[] } | { status: 'missing' | 'error'; embeds: [] }
 
 async function loadEmbeds(idolId: string): Promise<EmbedsLoad> {
@@ -81,7 +83,7 @@ export default async function AdminIdolEmbedsPage({ params }: { params: Promise<
     )
   }
 
-  const supabase = await getSupabaseServerClient()
+  const supabase = UUID_RE.test(id) ? await getSupabaseServerClient() : null
   const { data: idol, error: idolError } = supabase
     ? await supabase.from('idols').select('id, slug, name, instagram_url, youtube_url, x_url').eq('id', id).maybeSingle<IdolRow>()
     : { data: null, error: null }
@@ -124,6 +126,8 @@ export default async function AdminIdolEmbedsPage({ params }: { params: Promise<
           <p className="text-xs text-amber-300/90 leading-snug">
             只收這位藝人官方帳號本人發的貼文（官方帳號以「編輯偶像資料」裡的官方社群連結為準），不收粉絲或轉載帳號。本站只存網址，圖片與影片由平台自己顯示；
             前台訪客要點一下才會載入。貼文刪除或改成不公開後，請把它下架或刪除。
+            存檔時 YouTube、X 會向平台確認作者；Instagram 沒辦法自動確認，請自己打開貼文確認是官方帳號發的再貼。
+            更換官方帳號或頻道後，請檢查舊貼文是否還是官方的。
           </p>
         </div>
       </div>
