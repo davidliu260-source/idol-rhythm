@@ -27,19 +27,31 @@ function clock(text: string | undefined): string | undefined {
   return m ? `${pad2(m[1])}:${m[2]}` : undefined
 }
 
-/** 連結必須與列表頁同一個網站（https、同主機），避免把外站連結當成來源。 */
-function sameSiteUrl(href: string | undefined, config: VenueCalendarConfig): string | null {
+/**
+ * 連結必須與列表頁同一個網站（https、同主機）且在該館節目頁的路徑底下，
+ * 避免把外站或同網域其他場館的連結當成本館來源。
+ */
+function sameSiteUrl(href: string | undefined, config: VenueCalendarConfig, path: RegExp): string | null {
   if (!href) return null
   try {
     const url = new URL(href, config.listUrl)
-    return url.protocol === 'https:' && url.host === new URL(config.listUrl).host ? url.href : null
+    return url.protocol === 'https:' && url.host === new URL(config.listUrl).host && path.test(url.pathname) ? url.href : null
   } catch {
     return null
   }
 }
 
+/** 標題或表演者寫了取消／延期 → 分類改成 cancelled（四館的分類篩選都不收）。 */
+const CANCELLED = /[（(【\[]\s*(?:取消|中止|停演|延期|cancel(?:led)?|postponed)\s*[）)】\]]|^\s*(?:取消|停演|延期)[：:｜|]/i
+
 function entry(fields: Omit<CalendarEntry, 'dateEnd'> & { dateEnd?: string }): CalendarEntry {
-  return { ...fields, dateEnd: fields.dateEnd ?? fields.dateStart }
+  const cancelled = CANCELLED.test(fields.title) || CANCELLED.test(fields.performer ?? '')
+  return { ...fields, category: cancelled ? 'cancelled' : fields.category, dateEnd: fields.dateEnd ?? fields.dateStart }
+}
+
+/** 版型改掉時不要默默回 0 筆：丟錯讓這次執行記成失敗（會進爬蟲故障提醒）。 */
+function layoutChanged(venue: string, what: string): never {
+  throw new Error(`${venue}列表頁版型可能改了：${what}`)
 }
 
 // ── 北流：https://www.tmc.taipei/tw/blog/show（卡片：分類、標題、日期、廳別） ─────────────
@@ -60,15 +72,19 @@ export function parseTmcList(html: string, pageUrl: string, config: VenueCalenda
   const $ = cheerio.load(html)
   const entries: CalendarEntry[] = []
   const cards = $('a.c-card-clip-wrap')
+  // 第 1 頁一定有節目；0 張卡片＝版型改了（第 2 頁以後可以是空的）
+  if (!cards.length && pageUrl === config.listUrl) layoutChanged('北流', '第 1 頁找不到節目卡片')
   cards.each((_, card) => {
-    const sourceUrl = sameSiteUrl($(card).attr('href'), config)
+    const sourceUrl = sameSiteUrl($(card).attr('href'), config, /^\/tw\/blog\/show\/[^/]+\/?$/)
     const slug = sourceUrl ? new URL(sourceUrl).pathname.match(/^\/tw\/blog\/show\/([^/]+)\/?$/)?.[1] : undefined
     const title = clean($(card).find('.c-card-clip__title').first().text())
     const category = clean($(card).find('.c-tag').first().text())
     const dates = tmcDates($(card).find('.c-card-clip__info .date').first().text())
     const hall = clean($(card).find('.c-card-clip__info .location').first().text()) || undefined
     if (!sourceUrl || !slug || !title || !dates) return
-    entries.push(entry({ detailId: decodeURIComponent(slug), sourceUrl, pageUrl, title, category, ...dates, hall }))
+    let detailId: string
+    try { detailId = decodeURIComponent(slug) } catch { return }
+    entries.push(entry({ detailId, sourceUrl, pageUrl, title, category, ...dates, hall }))
   })
   return { fetched: cards.length, entries }
 }
@@ -78,15 +94,15 @@ function zeppPageUrl(config: VenueCalendarConfig, year: number, month: number) {
   return `${config.listUrl}?_y=${year}&_m=${month}`
 }
 
-const CANCELLED = /^[（(【\[]\s*(?:取消|中止|延期|cancel(?:led)?|postponed)\s*[）)】\]]/i
-
 export function parseZeppList(html: string, pageUrl: string, config: VenueCalendarConfig) {
   const $ = cheerio.load(html)
   const entries: CalendarEntry[] = []
   // 月行程頁的卡片（每張一場）
+  // 月份切換列每個月都有；沒有＝版型改了（當月沒有場次則是合法的 0 筆）
+  if (!$('.swiper-scheduleWrap').length) layoutChanged('Zepp New Taipei', '找不到月份切換列')
   const cards = $('.sch-contentWrap a.sch-content[href]')
   cards.each((_, card) => {
-    const sourceUrl = sameSiteUrl($(card).attr('href'), config)
+    const sourceUrl = sameSiteUrl($(card).attr('href'), config, /^\/hall\/newtaipei\/schedule\/single\/?$/)
     const rid = sourceUrl ? new URL(sourceUrl).searchParams.get('rid') : null
     const year = clean($(card).find('.sch-content-date__year').first().text())
     const md = /^(\d{1,2})\.(\d{1,2})$/.exec(clean($(card).find('.sch-content-date__month').first().text()))
@@ -95,8 +111,7 @@ export function parseZeppList(html: string, pageUrl: string, config: VenueCalend
     const title = clean($(card).find('.sch-content-text__ttl').first().text()) || performer
     const showTime = clock($(card).find('.sch-content-text-date__start').first().text())
     if (!sourceUrl || !rid || !/^\d+$/.test(rid) || !dateStart || !title) return
-    const category = CANCELLED.test(performer) || CANCELLED.test(title) ? 'cancelled' : 'live'
-    entries.push(entry({ detailId: rid, sourceUrl, pageUrl, title, category, dateStart, performer: performer || undefined, showTime }))
+    entries.push(entry({ detailId: rid, sourceUrl, pageUrl, title, category: 'live', dateStart, performer: performer || undefined, showTime }))
   })
   return { fetched: cards.length, entries }
 }
@@ -138,7 +153,9 @@ export function parseKpmcList(html: string, pageUrl: string, config: VenueCalend
     const item = raw as Record<string, unknown>
     const str = (v: unknown) => typeof v === 'string' ? v : typeof v === 'number' ? String(v) : ''
     const id = str(item.id)
-    const sourceUrl = sameSiteUrl(str(item.link), config)
+    const link = sameSiteUrl(str(item.link), config, /^\/program\/[^/]+\/?$/)
+    // 同一檔多場次共用同一個節目頁連結：加上場次編號片段，一場一筆候選（source_hash 由連結算出、資料庫唯一）
+    const sourceUrl = link && /^\d+$/.test(id) ? `${link.split('#')[0]}#show-${id}` : null
     const dt = /^(\d{1,2})\.(\d{1,2})\s*(?:\([^)]*\))?\s*(\d{1,2}:\d{2})?/.exec(str(item.date_time).trim())
     const year = str(item.year)
     const dateStart = dt && /^20\d{2}$/.test(year) ? dateKey(year, dt[1], dt[2]) : null
@@ -150,23 +167,35 @@ export function parseKpmcList(html: string, pageUrl: string, config: VenueCalend
     if (!/^\d+$/.test(id) || !sourceUrl || !dateStart || !title) continue
     entries.push(entry({
       detailId: id, sourceUrl, pageUrl, title, category, dateStart, performer,
-      showTime: clock(dt?.[3]), hall: decode(str(item.location)) || undefined,
+      // 高流沒填時間時寫 00:00 → 當成沒有開演時間
+      showTime: dt?.[3] && clock(dt[3]) !== '00:00' ? clock(dt[3]) : undefined, hall: decode(str(item.location)) || undefined,
     }))
   }
   return { fetched: items.length, entries }
 }
 
 // ── 臺北小巨蛋：已公開(售票/派票)活動 News_Photo.aspx（標題內含日期） ──────────────────────
-/** 「2026/12/12、12/13、12/15《標題》」→ 日期清單與標題；看不懂的格式回 null（不猜）。 */
+/**
+ * 「2026/12/12、12/13、12/15《標題》」→ 各場日期；「2026/12/12~12/20《標題》」→ 區間（起訖）。
+ * 看不懂的格式（例：2026/12/5-6、日期亂序、不存在的日期）回 null，不猜。
+ */
 export function parseArenaTitle(text: string) {
-  const m = /^\s*(20\d{2})\/(\d{1,2})\/(\d{1,2})((?:\s*[、,，~～\-–]\s*(?:20\d{2}\/)?\d{1,2}\/\d{1,2})*)\s*(.+?)\s*$/.exec(text)
+  const m = /^\s*(20\d{2})\/(\d{1,2})\/(\d{1,2})(?:\s*[~～]\s*(?:(20\d{2})\/)?(\d{1,2})\/(\d{1,2})|((?:\s*[、,，]\s*(?:20\d{2}\/)?\d{1,2}\/\d{1,2})*))\s*(《.+|[^\d\s\-–~～、,，/《].*)$/.exec(text)
   if (!m) return null
   let year = Number(m[1])
   const first = dateKey(year, m[2], m[3])
   if (!first) return null
+  if (m[5]) {
+    // 區間：沒寫年份且月份變小 → 跨年
+    const endYear = m[4] ? Number(m[4]) : Number(m[5]) < Number(m[2]) ? year + 1 : year
+    const last = dateKey(endYear, m[5], m[6])
+    const title = arenaTitle(m[8])
+    if (!last || last <= first || !title) return null
+    return { dates: [first, last], range: true, title }
+  }
   const dates = [first]
   let prevMonth = Number(m[2])
-  for (const [, y, mo, d] of m[4].matchAll(/(?:(20\d{2})\/)?(\d{1,2})\/(\d{1,2})/g)) {
+  for (const [, y, mo, d] of (m[7] ?? '').matchAll(/(?:(20\d{2})\/)?(\d{1,2})\/(\d{1,2})/g)) {
     if (y) year = Number(y)
     else if (Number(mo) < prevMonth) year++
     prevMonth = Number(mo)
@@ -174,26 +203,34 @@ export function parseArenaTitle(text: string) {
     if (!key) return null
     dates.push(key)
   }
-  const sorted = Array.from(new Set(dates)).sort()
-  const title = clean(m[5].replace(/^《\s*/, '').replace(/\s*》$/, ''))
-  if (!title || sorted.join() !== Array.from(new Set(dates)).join()) return null
-  return { dates: sorted, title }
+  const unique = Array.from(new Set(dates))
+  const title = arenaTitle(m[8])
+  if (!title || unique.join() !== [...unique].sort().join()) return null
+  return { dates: unique, range: false, title }
 }
+
+function arenaTitle(text: string) {
+  return clean(text.replace(/^《\s*/, '').replace(/\s*》$/, ''))
+}
+
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`
 
 export function parseTaipeiArenaList(html: string, pageUrl: string, config: VenueCalendarConfig) {
   const $ = cheerio.load(html)
   const entries: CalendarEntry[] = []
   const links = $('a[href*="News_Content.aspx"]').filter((_, el) => /^20\d{2}\//.test(($(el).attr('title') ?? '').trim()))
+  // 這頁平常都有已公開的活動；0 筆＝版型改了
+  if (!links.length) layoutChanged('臺北小巨蛋', '找不到「年/月/日《活動》」連結')
   links.each((_, link) => {
-    const sourceUrl = sameSiteUrl($(link).attr('href'), config)
+    const sourceUrl = sameSiteUrl($(link).attr('href'), config, /^\/News_Content\.aspx$/i)
     const s = sourceUrl ? new URL(sourceUrl).searchParams.get('s') : null
     const parsed = parseArenaTitle($(link).attr('title') ?? '')
     if (!sourceUrl || !s || !/^[0-9A-F]+$/i.test(s) || !parsed) return
-    const { dates, title } = parsed
+    const { dates, range, title } = parsed
     entries.push(entry({
       detailId: s, sourceUrl, pageUrl, title, category: '已公開活動',
       dateStart: dates[0], dateEnd: dates[dates.length - 1],
-      dateLabel: dates.length > 1 ? dates.map((d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`).join('、') : undefined,
+      dateLabel: range ? `${md(dates[0])}~${md(dates[1])}` : dates.length > 1 ? dates.map(md).join('、') : undefined,
     }))
   })
   return { fetched: links.length, entries }

@@ -120,7 +120,9 @@ export async function runVenueCalendarFetcher(
         // 只讀列表的場館不抓詳情頁（只收標題、日期、場館、連結）
         const payload = parser.parseDetail
           ? parser.parseDetail(await fetchHtml(entry.sourceUrl), entry, idol.id, source, venue)
-          : parser.fromListEntry!(entry, idol.id, source, venue)
+          : parser.fromListEntry
+            ? parser.fromListEntry(entry, idol.id, source, venue)
+            : (() => { throw new Error(`${venue.venue.zh} parser 缺少 parseDetail／fromListEntry`) })()
         if (payload.detected_date < today) {
           result.skipped_past++
           continue
@@ -152,6 +154,7 @@ export async function runVenueCalendarFetcher(
             continue
           }
           const { data, error: insertError } = await supabase.from('event_candidates')
+            // 兩種候選（高雄巨蛋詳情頁／只讀列表）的聯集型別 supabase 推不出來；欄位由各 parser 的回傳型別把關
             .insert(payload as Record<string, unknown>).select('id').single()
           if (insertError?.code === '23505') {
             result.skipped++

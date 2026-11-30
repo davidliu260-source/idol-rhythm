@@ -1,6 +1,7 @@
 // 亞洲場次第一批 PR 2：台灣四館（北流、Zepp New Taipei、高流、臺北小巨蛋）。
 // 執行：node scripts/check-asia-venues-tw.mjs
-// 只讀程式與 fixtures（scripts/fixtures/venues-tw/，2026-11-30 從各館官網存下、已拿掉 script／style／圖片）；
+// 只讀程式與 fixtures（scripts/fixtures/venues-tw/，2026-11-30 從各館官網存下；已拿掉 script／style 與圖片標籤、圖片網址，
+// 高流只留活動資料那一行；zepp-newtaipei-empty.html 是 2027-01 頁拿掉卡片，模擬沒有場次的月份）；
 // 不連網、不連資料庫、不讀 .env。
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -114,7 +115,19 @@ test('高流：只讀初始 HTML 的 var items（JSON.parse、不執行程式）
   const sel = v.selectVenueEntries(entries, IDOLS, TODAY, C.kpmc.categories)
   assert.deepEqual(sel.eligible.map(({ entry, idol }) => [idol.id, entry.dateStart, entry.showTime, entry.hall]),
     [['doh-kyung-soo', '2026-12-19', '18:00', '海音館'], ['doh-kyung-soo', '2026-12-20', '17:00', '海音館']])
-  for (const e of entries) assert.match(e.sourceUrl, /^https:\/\/kpmc\.com\.tw\//)
+  for (const e of entries) assert.match(e.sourceUrl, /^https:\/\/kpmc\.com\.tw\/program\/[^/#]+\/#show-\d+$/)
+  const [d1, d2] = sel.eligible.map(({ entry }) => entry)
+  assert.deepEqual([d1.sourceUrl, d2.sourceUrl], ['https://kpmc.com.tw/program/2026-hih-1219/#show-16357', 'https://kpmc.com.tw/program/2026-hih-1220/#show-16371'])
+  // 防呆：萬一同一檔多場共用一個節目頁，連結加場次片段 → 每場各自的 source_hash（資料庫唯一，不會互相覆蓋）
+  const shared = tw.parseKpmcList('<script>var items={"a":[' + [1, 2].map((id) => `{"id":${id},"link":"https://kpmc.com.tw/program/x/","date_time":"12.2${id} (Sun) 19:00","year":"2026","desc":"EXO LIVE","show_category":134}`).join(',') + ']};</script>', C.kpmc.listUrl, C.kpmc).entries
+  const p = v.VENUE_CALENDAR_PARSERS.kpmc
+  assert.deepEqual(shared.map((e) => e.sourceUrl), ['https://kpmc.com.tw/program/x/#show-1', 'https://kpmc.com.tw/program/x/#show-2'])
+  assert.notEqual(p.fromListEntry(shared[0], 'i', SOURCE(C.kpmc), C.kpmc).source_hash, p.fromListEntry(shared[1], 'i', SOURCE(C.kpmc), C.kpmc).source_hash)
+  // 沒填時間（00:00）→ 不當成開演時間
+  const noTime = entries.filter((e) => e.detailId === '14124' || e.detailId === '15243')
+  assert.deepEqual(noTime.map((e) => e.showTime), [undefined, undefined])
+  // 表演者欄是主辦／場館名稱 → 不會誤配到名單藝人
+  assert.equal(v.selectVenueEntries(entries.filter((e) => e.performer === '高雄流行音樂中心'), IDOLS, '2026-01-01', []).eligible.length, 0)
   // 惡意 items：程式碼不會被執行；資料不完整或找不到 → 丟錯（這次執行記成失敗，不會默默變 0 筆）
   globalThis.__pwned = false
   const evil = '<script>var items=[{"a":1}];globalThis.__pwned=true;</script>'
@@ -130,23 +143,64 @@ test('臺北小巨蛋：伺服器端 HTML 列表；多日場一筆（起訖＋�
   const hebe = entries.find((e) => /田馥甄/.test(e.title))
   assert.deepEqual([hebe.title, hebe.dateStart, hebe.dateEnd, hebe.dateLabel], ['田馥甄 要去什麼地方 2026台北小巨蛋演唱會', '2026-12-12', '2026-12-20', '12/12、12/13、12/15、12/18、12/19、12/20'])
   assert.match(hebe.sourceUrl, /^https:\/\/www\.arena\.taipei\/News_Content\.aspx\?/)
-  assert.deepEqual(tw.parseArenaTitle('2026/12/26、12/27《Mr. Children Tour 2026》'), { dates: ['2026-12-26', '2026-12-27'], title: 'Mr. Children Tour 2026' })
+  assert.deepEqual(tw.parseArenaTitle('2026/12/26、12/27《Mr. Children Tour 2026》'), { dates: ['2026-12-26', '2026-12-27'], range: false, title: 'Mr. Children Tour 2026' })
   // 跨年：12/31、1/1
   assert.deepEqual(tw.parseArenaTitle('2026/12/31、1/1《跨年》').dates, ['2026-12-31', '2027-01-01'])
   // 日期亂序、不存在的日期 → 不猜，略過
   assert.equal(tw.parseArenaTitle('2026/12/20、12/13《X》'), null)
   assert.equal(tw.parseArenaTitle('2026/02/30《X》'), null)
   assert.equal(tw.parseArenaTitle('最新消息：場地維護公告'), null)
+  // 區間寫法：起訖兩天、日期說明用 ~
+  assert.deepEqual(tw.parseArenaTitle('2026/12/12~12/20《X》'), { dates: ['2026-12-12', '2026-12-20'], range: true, title: 'X' })
+  assert.deepEqual(tw.parseArenaTitle('2026/12/30～1/2《X》').dates, ['2026-12-30', '2027-01-02'])
+  const ranged = tw.parseTaipeiArenaList('<a href="News_Content.aspx?n=1&s=ABC123" title="2026/12/12~12/20《EXO》">x</a>', C['taipei-arena'].listUrl, C['taipei-arena']).entries[0]
+  assert.deepEqual([ranged.dateStart, ranged.dateEnd, ranged.dateLabel], ['2026-12-12', '2026-12-20', '12/12~12/20'])
+  // 看不懂的格式不猜
+  for (const t of ['2026/12/5-6《X》', '2026/12/20~12/13《X》', '2026/12/12、《X》']) assert.equal(tw.parseArenaTitle(t), null, t)
 })
 
 test('連結一律同站 https：外站、http、javascript 連結都不收', () => {
   const tmc = `<a class="c-card-clip-wrap" href="https://evil.example.com/tw/blog/show/x"><div class="c-card-clip__title">EXO</div><div class="c-card-clip__info"><span class="date">2026.12.20</span></div></a>
     <a class="c-card-clip-wrap" href="javascript:alert(1)"><div class="c-card-clip__title">EXO</div><div class="c-card-clip__info"><span class="date">2026.12.20</span></div></a>`
   assert.equal(tw.parseTmcList(tmc, C.tmc.listUrl, C.tmc).entries.length, 0)
-  const zepp = `<div class="sch-contentWrap"><a class="sch-content" href="http://www.zepp.co.jp/hall/newtaipei/schedule/single/?rid=1"></a><a class="sch-content" href="https://zepp.evil.jp/hall/newtaipei/schedule/single/?rid=2"></a></div>`
+  const zepp = `<div class="swiper-scheduleWrap"></div><div class="sch-contentWrap"><a class="sch-content" href="http://www.zepp.co.jp/hall/newtaipei/schedule/single/?rid=1"></a><a class="sch-content" href="https://zepp.evil.jp/hall/newtaipei/schedule/single/?rid=2"></a></div>`
   assert.equal(tw.parseZeppList(zepp, C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']).entries.length, 0)
-  const arena = `<a href="https://evil.example.com/News_Content.aspx?s=1" title="2026/12/20《EXO》">x</a>`
+  const arena = `<a href="https://evil.example.com/News_Content.aspx?s=1" title="2026/12/20《EXO》">x</a><a href="https://www.arena.taipei/Other.aspx?x=News_Content.aspx&s=2" title="2026/12/20《EXO》">x</a>`
   assert.equal(tw.parseTaipeiArenaList(arena, C['taipei-arena'].listUrl, C['taipei-arena']).entries.length, 0)
+  // 同網域但不是本館節目頁的路徑也不收（例：Zepp 其他館、高流新聞頁）
+  const zeppOther = `<div class="swiper-scheduleWrap"></div><div class="sch-contentWrap"><a class="sch-content" href="https://www.zepp.co.jp/hall/sapporo/schedule/single/?rid=3"><span class="sch-content-date__year">2026</span><span class="sch-content-date__month">12.20</span><span class="sch-content-text__ttl">EXO</span></a></div>`
+  assert.equal(tw.parseZeppList(zeppOther, C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']).entries.length, 0)
+  const kpmcOther = '<script>var items={"a":[{"id":1,"link":"https://kpmc.com.tw/news/x/","date_time":"12.20 (Sun) 19:00","year":"2026","desc":"EXO","show_category":134}]};</script>'
+  assert.equal(tw.parseKpmcList(kpmcOther, C.kpmc.listUrl, C.kpmc).entries.length, 0)
+  assert.equal(tw.parseKpmcList(kpmcOther.replace('/news/x/', '/program/x/'), C.kpmc.listUrl, C.kpmc).entries.length, 1)
+})
+
+test('取消／延期：四館都改成 cancelled、分類篩選不收', () => {
+  const tmc = `<a class="c-card-clip-wrap" href="/tw/blog/show/EXO1"><span class="c-tag">演唱會</span><div class="c-card-clip__title">【取消】EXO LIVE</div><div class="c-card-clip__info"><span class="date">2026.12.20</span></div></a>`
+  const [t] = tw.parseTmcList(tmc, 'https://www.tmc.taipei/tw/blog/show?filter=x', C.tmc).entries
+  assert.equal(t.category, 'cancelled')
+  const [a] = tw.parseTaipeiArenaList('<a href="News_Content.aspx?n=1&s=AB12" title="2026/12/20《(延期)EXO LIVE》">x</a>', C['taipei-arena'].listUrl, C['taipei-arena']).entries
+  assert.equal(a.category, 'cancelled')
+  const [k] = tw.parseKpmcList('<script>var items={"a":[{"id":9,"link":"https://kpmc.com.tw/program/x/","date_time":"12.20 (Sun) 19:00","year":"2026","desc":"EXO LIVE","show_category":134,"state":"cancel"}]};</script>', C.kpmc.listUrl, C.kpmc).entries
+  assert.equal(k.category, 'cancelled')
+  for (const [e, c] of [[t, C.tmc], [a, C['taipei-arena']], [k, C.kpmc]]) {
+    const sel = v.selectVenueEntries([e], IDOLS, TODAY, c.categories)
+    assert.deepEqual([sel.eligible.length, sel.skipped_category], [0, 1], c.venueKey)
+  }
+  // 「取消」只是標題裡的一般字詞（不在括號、不在開頭）→ 不誤判
+  const [ok] = tw.parseTaipeiArenaList('<a href="News_Content.aspx?n=1&s=AB13" title="2026/12/20《EXO 不取消的約定》">x</a>', C['taipei-arena'].listUrl, C['taipei-arena']).entries
+  assert.equal(ok.category, '已公開活動')
+})
+
+test('版型改掉時丟錯（不會默默變 0 筆）；合法的空頁不丟錯', () => {
+  assert.throws(() => tw.parseTmcList('<html></html>', C.tmc.listUrl, C.tmc), /版型/)
+  assert.equal(tw.parseTmcList(fx('tmc-show-p3'), 'https://www.tmc.taipei/tw/blog/show?filter=x', C.tmc).entries.length, 0)
+  assert.throws(() => tw.parseZeppList('<html></html>', C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']), /版型/)
+  assert.equal(tw.parseZeppList(fx('zepp-newtaipei-empty'), C['zepp-new-taipei'].listUrl, C['zepp-new-taipei']).entries.length, 0)
+  assert.throws(() => tw.parseTaipeiArenaList('<html></html>', C['taipei-arena'].listUrl, C['taipei-arena']), /版型/)
+  // 北流網址裡壞掉的 % 編碼 → 略過那張卡，不讓整次失敗
+  const bad = `<a class="c-card-clip-wrap" href="/tw/blog/show/%E0%A4%A"><div class="c-card-clip__title">EXO</div><div class="c-card-clip__info"><span class="date">2026.12.20</span></div></a>`
+  assert.deepEqual(tw.parseTmcList(bad, 'https://www.tmc.taipei/tw/blog/show?filter=x', C.tmc).entries, [])
 })
 
 // ── 3. 候選內容 ──────────────────────────────────────────────────────────────
@@ -233,6 +287,48 @@ test('執行器：同藝人同日已有本館活動 → 不建候選', async (t)
   assert.equal(r.wouldInsert, 0)
 })
 
+test('執行器（正式寫入）：高流兩場 → 第一場已存在、第二場新增；重跑不會被當成內容變動', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-30T03:00:00Z') })
+  const c = C.kpmc
+  t.mock.method(globalThis, 'fetch', async () => new Response(fx('kpmc-program'), { status: 200 }))
+  const row = { id: '', source_key: c.sourceKey, name: c.venue.zh, parser_type: 'venue_calendar', source_url: c.listUrl, source_type: 'official_website', config: { venueKey: c.venueKey }, is_active: true, idol_id: null }
+  // 假資料庫：event_candidates 依 source_hash／source_url 查已存的列
+  const stored = new Map()
+  const writes = []
+  const sb = {
+    from(table) {
+      const filters = {}
+      const result = () => {
+        if (table === 'crawler_sources') return { data: row, error: null }
+        if (table === 'idols') return { data: IDOLS, error: null }
+        if (table === 'events') return { data: [], error: null }
+        const hit = [...stored.values()].find((x) => x.source_hash === filters.source_hash || x.source_url === filters.source_url)
+        return { data: hit ? { id: hit.id, content_hash: hit.content_hash, reviewer_note: null } : null, error: null }
+      }
+      const q = {
+        select: () => q, order: () => q, limit: () => q, eq: (k, val) => { filters[k] = val; return q },
+        maybeSingle: async () => result(), then: (res, rej) => Promise.resolve(result()).then(res, rej),
+        insert: (payload) => {
+          writes.push(['insert', payload.source_url]); const id = `c${stored.size + 1}`; stored.set(id, { id, ...payload })
+          return { select: () => ({ single: async () => ({ data: { id }, error: null }) }) }
+        },
+        update: (payload) => { writes.push(['update', payload]); return { eq: async () => ({ error: null }) } },
+      }
+      return q
+    },
+  }
+  const parser = v.VENUE_CALENDAR_PARSERS.kpmc
+  const first = v.selectVenueEntries(parser.parseList(fx('kpmc-program'), c.listUrl, c).entries, IDOLS, TODAY, c.categories).eligible[0]
+  const firstPayload = parser.fromListEntry(first.entry, first.idol.id, { id: '', source_key: c.sourceKey, name: c.venue.zh, parser_type: 'venue_calendar' }, c)
+  stored.set('c0', { id: 'c0', ...firstPayload })
+  const r1 = await runVenueCalendarFetcher(sb, { sourceKey: c.sourceKey, dryRun: false })
+  assert.equal(r1.status, 200, r1.errors.join('\n'))
+  assert.deepEqual([r1.inserted, r1.recheck], [1, 0])
+  assert.deepEqual(writes, [['insert', 'https://kpmc.com.tw/program/2026-hih-1220/#show-16371']])
+  const r2 = await runVenueCalendarFetcher(sb, { sourceKey: c.sourceKey, dryRun: false })
+  assert.deepEqual([r2.inserted, r2.recheck, writes.length], [0, 0, 1], '重跑：兩場都已存在且內容相同')
+})
+
 // ── 5. 自動上架 ──────────────────────────────────────────────────────────────
 test('自動上架：場館行事曆候選帶 country_code → 國家用它；高雄巨蛋舊候選（沒有這欄）照舊由城市推', async () => {
   assert.equal(venueCalendarCountryCode({ raw_data: { country_code: 'TW' } }, 'venue_calendar'), 'TW')
@@ -240,6 +336,13 @@ test('自動上架：場館行事曆候選帶 country_code → 國家用它；�
   assert.equal(venueCalendarCountryCode({ raw_data: { country_code: 'ZZ' } }, 'venue_calendar'), null)
   assert.equal(venueCalendarCountryCode({ raw_data: { country_code: 'TW' } }, 'jyp_notice'), null)
   assert.equal(venueCalendarCountryCode({ raw_data: null }, 'venue_calendar'), null)
+
+  // 高雄巨蛋的候選內容不加 country_code（存檔逐字不變，check-asia-venue-foundation.mjs 另有逐字比對）
+  const kao = v.VENUE_CALENDAR_PARSERS.kaoarena
+  const kaoList = kao.parseList(read('scripts/fixtures/kaoarena/CalendarList-2026.html'), v.KAOARENA_LIST_URL, C.kaoarena)
+  const kaoCand = kao.parseDetail(read('scripts/fixtures/kaoarena/CalendarDetail-281.html'), kaoList.entries[0], 'i', SOURCE(C.kaoarena), C.kaoarena)
+  assert.ok(!('country_code' in kaoCand.raw_data))
+  assert.equal(venueCalendarCountryCode(kaoCand, 'venue_calendar'), null)
 
   const c = C['zepp-new-taipei']
   const { p, entries } = listAll('zepp-new-taipei')

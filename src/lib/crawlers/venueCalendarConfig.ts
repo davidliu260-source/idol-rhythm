@@ -100,7 +100,8 @@ export const TAIPEI_ARENA_VENUE_CALENDAR: VenueCalendarConfig = {
   countryCode: 'TW',
   address: '臺北市松山區南京東路四段2號',
   locationHints: ['臺北小巨蛋', '台北小巨蛋', 'taipeiarena', '南京東路四段2號', '南京東路4段2號'],
-  categories: [],
+  // 列表只有一種分類；標題寫取消／延期的會被改成 cancelled 而不收
+  categories: ['已公開活動'],
 }
 
 export const VENUE_CALENDARS: Readonly<Record<string, VenueCalendarConfig>> = {
