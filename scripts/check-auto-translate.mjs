@@ -474,6 +474,8 @@ test('受保護路徑維持與 origin/main 的 merge base 一致', () => {
     ':(exclude)supabase/migrations/074_idol_social_links.sql',
     // Must #12：公開 ICS 快取標頭、ICS 往前讀 31 天（日期下限）（私人／token ICS 不放行）
     ':(exclude)src/app/api/ics/idols', ':(exclude)src/lib/ics/publicIcsCache.ts', ':(exclude)src/lib/ics/feedLookback.ts', ':(exclude)src/lib/ics/supabaseFeedStore.ts', ':(exclude)src/lib/ics/buildIcs.ts',
+    // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
+    ':(exclude)supabase/migrations/075_idol_fan_stats.sql',
     // MUST #10（爬蟲故障提醒）只放行：健康模組、狀態寫入、各 fetcher 傳入本輪筆數
     ':(exclude)src/lib/crawlers/crawlerSource.ts', ':(exclude)src/lib/crawlers/crawlerSourceAlerts.ts', ':(exclude)src/lib/crawlers/runBlackpinkFetcher.ts', ':(exclude)src/lib/crawlers/runGenericWebpageFetcher.ts', ':(exclude)src/lib/crawlers/runKpopofficialConcertsFetcher.ts', ':(exclude)src/lib/crawlers/runSmtownNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runVenueCalendarFetcher.ts', ':(exclude)src/lib/crawlers/runWakeoneNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runYgArtistScheduleFetcher.ts', ':(exclude)src/lib/crawlers/runYgNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runYoutubeOfficialChannelFetcher.ts', ':(exclude)src/lib/crawlers/userAgent.ts', ':(exclude)src/lib/crawlers/genericWebpage.ts',
     // 藝人主頁豐富化 PR 5（成員資料）只放行 migration 076

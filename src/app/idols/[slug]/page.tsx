@@ -31,6 +31,7 @@ import { taipeiToday } from '@/lib/taipeiDate'
 import clsx from 'clsx'
 import IdolCover from './IdolCover'
 import RelatedIdolsSection from './RelatedIdolsSection'
+import IdolFanStats from './IdolFanStats'
 
 // 與 #253 相同：ISR 5 分鐘。追蹤與訂閱按鈕是 client 元件，伺服器不讀 cookies／登入資料。
 export const revalidate = 300
@@ -121,6 +122,7 @@ export default async function IdolDetailPage({ params }: IdolPageProps) {
             </div>
             <div className="mt-5">
               <FollowIdolButton idolSlug={idol.id} idolName={idol.name} />
+              <IdolFanStats slug={idol.id} />
               <SubscribeCalendarButton slug={slug} />
               <Link href="/me" className="inline-flex min-h-11 items-center text-xs text-white/70 hover:text-white">
                 想一次訂閱所有追蹤的偶像？到「追蹤」頁
