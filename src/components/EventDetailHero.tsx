@@ -6,6 +6,7 @@ import CategoryMotif from '@/components/category/CategoryMotif'
 import CategoryGlyph from '@/components/category/CategoryGlyph'
 import CategoryIcon from '@/components/category/CategoryIcon'
 import { EventDetailBackBtn, EventDetailReminderBtn, EventDetailFavoriteBtn } from '@/components/EventDetailActions'
+import EventIdolNameLink from '@/components/EventIdolNameLink'
 
 export default function EventDetailHero({ event }: { event: Event }) {
   const category = getEventCategory(event)
@@ -62,7 +63,12 @@ export default function EventDetailHero({ event }: { event: Event }) {
     </div>
 
     <h1 className="mt-[22px] min-w-0">
-      <span className="ml-[-1px] block truncate text-[36px] font-black leading-[1.05]">{event.idolName}</span>
+      <span className="ml-[-1px] block min-w-0">
+        <EventIdolNameLink
+          idols={[{ id: event.idolId, name: event.idolName }]}
+          className="text-[36px] font-black leading-[1.05]"
+        />
+      </span>
       <span className="mt-2 block truncate text-[21px] font-bold leading-[1.3]">{event.title}</span>
     </h1>
 
