@@ -1,12 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { taipeiToday } from '../taipeiDate'
+import { todayInTimeZone } from '../timeZones'
 import { getCrawlerSourceByKey, updateRunStatus, type RunStatus } from './crawlerSource'
 import { CRAWLER_USER_AGENT_COMPAT } from './userAgent'
 import { touchedFromPayload, type TouchedCandidate } from './touchedCandidate'
 import {
-  isKaoarenaLocation, KAOARENA_LIST_URL, parseVenueCalendarList, selectVenueEntries,
-  venueCandidateFromDetail, type VenueIdol,
+  isVenueLocation, selectVenueEntries, VENUE_CALENDAR_PARSERS, type CalendarEntry, type VenueIdol,
 } from './venueCalendar'
+import { venueCalendarConfig } from './venueCalendarConfig'
 
 async function fetchHtml(url: string) {
   const response = await fetch(url, {
@@ -66,24 +66,26 @@ export async function runVenueCalendarFetcher(
     statusSourceId = source.id
     result.sourceName = source.name
     const config = source.config
-    if (source.parser_type !== 'venue_calendar' ||
-        !config || typeof config !== 'object' || config.venueKey !== 'kaoarena' ||
-        source.source_url !== KAOARENA_LIST_URL || source.source_type !== 'official_website') {
+    // 依 config.venueKey 找每館設定；網址必須與設定完全相同，才會去抓（不會被資料庫列導去別的網站）。
+    const venue = config && typeof config === 'object' ? venueCalendarConfig(config.venueKey) : null
+    if (source.parser_type !== 'venue_calendar' || !venue ||
+        source.source_url !== venue.listUrl || source.source_type !== 'official_website') {
       result.status = 400
       const configType = !config ? 'null' : typeof config
       const venueKey = config && typeof config === 'object' ? String((config as { venueKey?: unknown }).venueKey ?? 'n/a') : 'n/a'
       result.errors.push(
-        `來源設定不符合高雄巨蛋官方行事曆（parser_type=${source.parser_type}, config 型別=${configType}, venueKey=${venueKey}, source_url=${source.source_url}, source_type=${source.source_type}）`,
+        `來源設定不符合${venue?.venue.zh ?? '場館'}官方行事曆（parser_type=${source.parser_type}, config 型別=${configType}, venueKey=${venueKey}, source_url=${source.source_url}, source_type=${source.source_type}）`,
       )
       return finish('error')
     }
+    const parser = VENUE_CALENDAR_PARSERS[venue.parserId]
     if (!source.is_active) {
       result.errors.push(`來源已停用：${source.name}`)
       return finish('skipped')
     }
 
-    const today = taipeiToday()
-    const year = Number(today.slice(0, 4))
+    // 場館當地日期（高雄巨蛋＝台北日期，與改版前相同）。
+    const today = todayInTimeZone(venue.timeZone)
     const { data: idols, error: idolError } = await supabase.from('idols')
       .select('id, slug, name, alt_names').eq('is_active', true).order('id')
     if (idolError) {
@@ -92,11 +94,10 @@ export async function runVenueCalendarFetcher(
       return finish('error')
     }
 
-    const entries: ReturnType<typeof parseVenueCalendarList>['entries'] = []
-    for (const calendarYear of [year, year + 1]) {
-      const url = `${KAOARENA_LIST_URL}?year=${calendarYear}`
+    const entries: CalendarEntry[] = []
+    for (const url of parser.listPageUrls(venue, today)) {
       try {
-        const list = parseVenueCalendarList(await fetchHtml(url), url)
+        const list = parser.parseList(await fetchHtml(url), url, venue)
         result.fetched += list.fetched
         entries.push(...list.entries)
       } catch (error) {
@@ -106,14 +107,14 @@ export async function runVenueCalendarFetcher(
       }
     }
 
-    const { eligible, ...counts } = selectVenueEntries(entries, (idols ?? []) as VenueIdol[], today)
+    const { eligible, ...counts } = selectVenueEntries(entries, (idols ?? []) as VenueIdol[], today, venue.categories)
     Object.assign(result, counts)
     let previousDetailFetched = false
     for (const { entry, idol } of eligible) {
       if (previousDetailFetched) await new Promise((resolve) => setTimeout(resolve, 300))
       previousDetailFetched = true
       try {
-        const payload = venueCandidateFromDetail(await fetchHtml(entry.sourceUrl), entry, idol.id, source)
+        const payload = parser.parseDetail(await fetchHtml(entry.sourceUrl), entry, idol.id, source, venue)
         if (payload.detected_date < today) {
           result.skipped_past++
           continue
@@ -132,8 +133,8 @@ export async function runVenueCalendarFetcher(
             .select('venue_name, address, location_name_zh, location')
             .eq('idol_id', idol.id).eq('date', payload.detected_date)
           if (error) throw new Error(error.message)
-          if (events?.some((row) => isKaoarenaLocation(
-            row.venue_name, row.address, row.location_name_zh, row.location,
+          if (events?.some((row) => isVenueLocation(
+            venue, row.venue_name, row.address, row.location_name_zh, row.location,
           ))) {
             result.skipped_existing_event++
             continue

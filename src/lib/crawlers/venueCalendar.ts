@@ -1,17 +1,24 @@
+/**
+ * 場館官方行事曆（parser_type = 'venue_calendar'）。
+ * 每館的名稱、城市、國家、時區、網址在 venueCalendarConfig.ts；這裡放各網站版型的 parser。
+ * 目前只有高雄巨蛋（parserId 'kaoarena'）；新增場館時加一個 parser 並登記到 VENUE_CALENDAR_PARSERS。
+ */
 import * as cheerio from 'cheerio'
 import { toDateKey } from '../taipeiDate'
+import { localDateTimeToIso } from '../timeZones'
 import { toDetectedLocation } from './candidateLocation'
 import { computeContentHash } from './contentHash'
 import type { CrawlerSourceRow } from './crawlerSource'
 import { buildIdolMatchIndex, matchIdolFromTitle, normalizeName, type IdolForMatching } from './idolMatcher'
 import { computeSourceHash } from './sourceHash'
+import {
+  KAOARENA_VENUE_CALENDAR, venueUtcOffset, type VenueCalendarConfig, type VenueCalendarParserId,
+} from './venueCalendarConfig'
 
-export const KAOARENA_LIST_URL = 'https://www.kaoarena.com.tw/Home/CalendarList'
-export const KAOARENA_SOURCE_KEY = 'kaoarena-venue-calendar'
-const venue = '高雄巨蛋'
-const address = '高雄市左營區博愛二路757號'
+export const KAOARENA_LIST_URL = KAOARENA_VENUE_CALENDAR.listUrl
+export const KAOARENA_SOURCE_KEY = KAOARENA_VENUE_CALENDAR.sourceKey
 
-interface CalendarEntry {
+export interface CalendarEntry {
   detailId: string
   sourceUrl: string
   pageUrl: string
@@ -32,18 +39,18 @@ function dateRange(text: string) {
   return dateStart && dateEnd && dateEnd >= dateStart ? { dateStart, dateEnd } : null
 }
 
-export function parseVenueCalendarList(html: string, pageUrl: string) {
+export function parseVenueCalendarList(html: string, pageUrl: string, config: VenueCalendarConfig = KAOARENA_VENUE_CALENDAR) {
   const $ = cheerio.load(html)
   const entries: CalendarEntry[] = []
   const cards = $('main section.activity a[href^="/Home/CalendarDetail?"]')
   cards.each((_, card) => {
-    const link = new URL($(card).attr('href')!, KAOARENA_LIST_URL)
+    const link = new URL($(card).attr('href')!, config.listUrl)
     const detailId = link.searchParams.get('id')
     const title = $(card).find('.card-title').text().trim()
     const category = clean($(card).find('.category').text())
     const dates = dateRange($(card).find('.card-text').text())
     if (!detailId || !/^\d+$/.test(detailId) || !title || !dates) return
-    const sourceUrl = new URL(`/Home/CalendarDetail?id=${detailId}`, KAOARENA_LIST_URL).href
+    const sourceUrl = new URL(`/Home/CalendarDetail?id=${detailId}`, config.listUrl).href
     entries.push({ detailId, sourceUrl, pageUrl, title, category, ...dates })
   })
   return { fetched: cards.length, entries }
@@ -62,7 +69,11 @@ const superJuniorAliases = [
   'Donghae', '東海', 'Siwon', '始源', 'Kangin', '強仁', 'Kibum', '起範',
 ]
 
-export function selectVenueEntries(entries: CalendarEntry[], idols: VenueIdol[], today: string) {
+/** today 要用場館當地日期（todayInTimeZone(config.timeZone)）；categories 空陣列＝不篩分類。 */
+export function selectVenueEntries(
+  entries: CalendarEntry[], idols: VenueIdol[], today: string,
+  categories: readonly string[] = KAOARENA_VENUE_CALENDAR.categories,
+) {
   // Prefer the unit's own roster row over aliases on the parent NCT row.
   const unitNames = new Set(idols.filter((idol) => idol.slug.startsWith('nct-'))
     .flatMap((idol) => [idol.name, ...(idol.alt_names ?? [])]).map(normalizeName))
@@ -86,7 +97,7 @@ export function selectVenueEntries(entries: CalendarEntry[], idols: VenueIdol[],
     if (match) counts.matched++
     if (entry.dateStart < today) counts.skipped_past++
     else if (!match) counts.skipped_unmatched++
-    else if (!['藝文表演', '演唱會'].includes(entry.category)) counts.skipped_category++
+    else if (categories.length && !categories.includes(entry.category)) counts.skipped_category++
     else eligible.push({ entry, idol: match.idol })
   }
   return { ...counts, eligible }
@@ -105,7 +116,8 @@ function clockTime(text: string) {
   return `${String(hour).padStart(2, '0')}:${minutes}:${seconds}`
 }
 
-function parseSaleLine(line: string) {
+/** 開賣時間是場館當地鐘點，依場館所在國家的 UTC 位移換成絕對時間（高雄巨蛋 +08:00）。 */
+function parseSaleLine(line: string, utcOffset: string) {
   const match = /^(.*?)[:：]\s*(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(?:[（(][^）)]*[）)])?\s*(.+)$/.exec(line)
   if (!match) return null
   const [, label, year, month, day, timeRange] = match
@@ -116,8 +128,8 @@ function parseSaleLine(line: string) {
   if (!label.trim() || !date || !starts || extra || (last && (!ends || ends < starts))) return null
   return {
     label: label.trim(),
-    starts_at: `${date}T${starts}+08:00`,
-    ends_at: ends ? `${date}T${ends}+08:00` : null,
+    starts_at: localDateTimeToIso(date, starts, utcOffset),
+    ends_at: ends ? localDateTimeToIso(date, ends, utcOffset) : null,
   }
 }
 
@@ -126,7 +138,11 @@ export function venueCandidateFromDetail(
   entry: CalendarEntry,
   idolId: string,
   source: Pick<CrawlerSourceRow, 'id' | 'source_key' | 'name' | 'parser_type'>,
+  config: VenueCalendarConfig = KAOARENA_VENUE_CALENDAR,
 ) {
+  const { address } = config
+  const venue = config.venue.zh
+  const utcOffset = venueUtcOffset(config)
   const $ = cheerio.load(html)
   const detail = $('main.calendar_detail')
   const title = detail.find('h1').first().text().trim()
@@ -149,9 +165,9 @@ export function venueCandidateFromDetail(
     field('開賣時間') ?? '',
     ...lines.slice(saleIndex + 1, nextField < 0 ? undefined : nextField),
   ].filter(Boolean)
-  const sales = saleLines.map(parseSaleLine)
+  const sales = saleLines.map((line) => parseSaleLine(line, utcOffset))
   const venueText = field('活動地點')
-  const specificVenue = venueText?.replace(/\s*KAOHSIUNG ARENA\b/i, '')
+  const specificVenue = venueText?.replace(new RegExp(`\\s*${escapeRegExp(config.venue.en)}\\b`, 'i'), '')
     .replace(/[（(][^）)]*[）)]\s*$/, '').trim()
   const ticketHref = content.find('a[href^="https://"], a[href^="http://"]').toArray()
     .find((el) => /購票網站|購票連結/.test($(el).parent().text()))
@@ -161,7 +177,7 @@ export function venueCandidateFromDetail(
 
   const raw_data = {
     source: 'venue-calendar',
-    venue_key: 'kaoarena',
+    venue_key: config.venueKey,
     crawler_source_id: source.id,
     source_key: source.source_key,
     parser_type: source.parser_type,
@@ -178,7 +194,7 @@ export function venueCandidateFromDetail(
     organizer: field('主辦單位'),
     price_text: field('票價'),
   }
-  const location = toDetectedLocation({ city: '高雄', venueName: specificVenue || venue, address })
+  const location = toDetectedLocation({ city: config.cityZh, venueName: specificVenue || venue, address })
   const raw_content = [
     `Dates: ${dates.dateStart} ~ ${dates.dateEnd}`,
     `Category: ${entry.category}`,
@@ -207,10 +223,43 @@ export function venueCandidateFromDetail(
   }
 }
 
-export function isKaoarenaLocation(...values: (string | null)[]) {
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** 既有活動的場館／地址欄是否指向這個場館（正規化後含任一 locationHints）。 */
+export function isVenueLocation(config: VenueCalendarConfig, ...values: (string | null)[]) {
+  const hints = config.locationHints.map((hint) => hint.normalize('NFKC').toLowerCase().replace(/\s+/g, ''))
   return values.some((value) => {
     const normalized = (value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, '')
-    return normalized.includes('高雄巨蛋') || normalized.includes('kaohsiungarena') ||
-      normalized.includes('博愛二路757號') || normalized.includes('博愛2路757號')
+    return hints.some((hint) => normalized.includes(hint))
   })
+}
+
+export function isKaoarenaLocation(...values: (string | null)[]) {
+  return isVenueLocation(KAOARENA_VENUE_CALENDAR, ...values)
+}
+
+type VenueCandidate = ReturnType<typeof venueCandidateFromDetail>
+
+/** 每種網站版型一個 parser；runVenueCalendarFetcher 依 config.parserId 取用。 */
+export interface VenueCalendarParser {
+  /** 這次要抓的列表頁（today 為場館當地日期） */
+  listPageUrls(config: VenueCalendarConfig, today: string): string[]
+  parseList(html: string, pageUrl: string, config: VenueCalendarConfig): { fetched: number; entries: CalendarEntry[] }
+  parseDetail(
+    html: string, entry: CalendarEntry, idolId: string,
+    source: Pick<CrawlerSourceRow, 'id' | 'source_key' | 'name' | 'parser_type'>,
+    config: VenueCalendarConfig,
+  ): VenueCandidate
+}
+
+export const VENUE_CALENDAR_PARSERS: Readonly<Record<VenueCalendarParserId, VenueCalendarParser>> = {
+  kaoarena: {
+    // 今年與明年兩頁（與改版前相同）。
+    listPageUrls: (config, today) => {
+      const year = Number(today.slice(0, 4))
+      return [year, year + 1].map((calendarYear) => `${config.listUrl}?year=${calendarYear}`)
+    },
+    parseList: parseVenueCalendarList,
+    parseDetail: venueCandidateFromDetail,
+  },
 }
