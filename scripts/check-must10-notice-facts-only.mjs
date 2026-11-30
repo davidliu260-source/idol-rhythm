@@ -658,9 +658,12 @@ const IDOL_FAN_STATS_MIGRATION = 'supabase/migrations/075_idol_fan_stats.sql'
 const IDOL_EMBEDS_MIGRATION = 'supabase/migrations/078_idol_media_embeds.sql'
 
 test('範圍守門：不改爬蟲存檔格式、不新增 migration（072 爬蟲故障提醒除外）', () => {
+  // 收藏活動與提醒寫入權限收緊（不能自填建立時間，提醒不能自填已寄出）只放行 migration 080（內容由 check-saved-events-reminders-insert-columns.mjs 鎖住；另寫一段、不改 077／075／076 的放行行）
+  const execFileSyncForSavedRemindersCols = (...args) => runCommandForUserFollows(...args).split('\n').filter((p) => p !== 'supabase/migrations/080_saved_events_reminders_insert_columns.sql').join('\n')
+  const listMigrationsForSavedRemindersCols = (dir) => listMigrationsForUserFollows(dir).filter((name) => name !== '080_saved_events_reminders_insert_columns.sql')
   // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
-  const execFileSync = (...args) => runCommandForUserFollows(...args).split('\n').filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql').join('\n')
-  const listDirectory = (dir) => listMigrationsForUserFollows(dir).filter((name) => name !== '077_user_follows_insert_columns.sql')
+  const execFileSync = (...args) => execFileSyncForSavedRemindersCols(...args).split('\n').filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql').join('\n')
+  const listDirectory = (dir) => listMigrationsForSavedRemindersCols(dir).filter((name) => name !== '077_user_follows_insert_columns.sql')
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
   const outside = text => text.split('\n').filter(Boolean).filter(path => ![...JYP_NOTICE_CRAWLER_FILES, ...T35_FILES, IDOL_FAN_STATS_MIGRATION, IDOL_EMBEDS_MIGRATION, ...CRAWLER_ALERTS_FILES, CRAWLER_ALERTS_MIGRATION, ...CRAWLER_UA_FILES, ...ASIA_FOUNDATION_FILES].includes(path)).join('\n')
