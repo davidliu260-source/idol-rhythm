@@ -42,7 +42,7 @@ export function sameSiteUrl(href: string | undefined, config: VenueCalendarConfi
   }
 }
 
-/** 標題或表演者寫了取消／延期 → 分類改成 cancelled（各館的分類篩選都不收）。日文「中止」「延期」也認得。 */
+/** 標題或表演者寫了取消／延期 → 分類改成 cancelled（各館的分類篩選都不收）。日本館的日文寫法在 venueCalendarJp.ts 另外處理。 */
 const CANCELLED = /[（(【\[]\s*(?:取消|中止|停演|延期|cancell?(?:ed)?|postponed)\s*[）)】\]]|^\s*(?:取消|停演|延期)[：:｜|]/i
 
 export function entry(fields: Omit<CalendarEntry, 'dateEnd'> & { dateEnd?: string }): CalendarEntry {

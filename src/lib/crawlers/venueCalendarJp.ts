@@ -13,8 +13,12 @@ import {
   clean, clock, dateKey, entry, layoutChanged, listEntryCandidate, pad2, sameSiteUrl,
 } from './venueCalendarTw'
 
-/** 日文的取消／延期公告寫法（各館分類篩選都不收 cancelled）。 */
-const JP_CANCELLED = /公演中止|開催中止|中止となりました|延期となりました|【中止】|【延期】|［中止］|［延期］/
+/**
+ * 日文的取消／延期／暫停公告（各館分類篩選都不收 cancelled）。
+ * 標題或表演者只要含「中止」「延期」「見合わせ」就不收（寧可漏收，不把延期場次用舊日期上架）：
+ * 例如「【公演延期】」「開催延期」「＜公演中止＞」「公演見合わせ」「※延期」。
+ */
+const JP_CANCELLED = /中止|延期|見合わせ/
 
 function jpEntry(fields: Parameters<typeof entry>[0]): CalendarEntry {
   const e = entry(fields)
@@ -24,9 +28,10 @@ function jpEntry(fields: Parameters<typeof entry>[0]): CalendarEntry {
 /**
  * 「開場 16:00／開演 18:00」「OPEN 15:30 / START 17:00」→ 開演時間。
  * 一天兩場（例：開演 12:30 開演 17:30）或寫法看不懂 → 不填（不猜）。
+ * 「受付開始」「グッズ販売開始」「入場開始」「発売開始」不是開演；「RESTART」也不算 START。
  */
 export function jpShowTime(text: string): string | undefined {
-  const times = Array.from(text.matchAll(/(?:開演|START|開始時間|開始)\s*[：:]?\s*(\d{1,2}:\d{2})/gi), (m) => clock(m[1]))
+  const times = Array.from(text.matchAll(/(?:開演|(?<![A-Z])START|開始時間|(?<!受付|販売|入場|発売)開始)\s*[：:]?\s*(\d{1,2}:\d{2})/gi), (m) => clock(m[1]))
   const unique = Array.from(new Set(times.filter(Boolean)))
   return unique.length === 1 ? unique[0] : undefined
 }
@@ -48,7 +53,10 @@ function requestedMonth(pageUrl: string, yearKey: string, monthKey: string): str
   }
 }
 
-/** 同一頁同一天有兩筆以上 → 片段加序號，讓每筆連結（source_hash）都不同。 */
+/**
+ * 同一頁同一天有兩筆以上 → 片段加序號，讓每筆連結（source_hash）都不同。
+ * 已知限制：序號依頁面順序；官網把同一天兩筆的順序對調時，連結會換對象（巨蛋同日兩筆很少見）。
+ */
 function fragmentIds() {
   const seen = new Map<string, number>()
   return (base: string) => {
@@ -105,6 +113,15 @@ export function parseKArenaList(html: string, pageUrl: string, config: VenueCale
   if (!$('.schedule__date-select-list-item').length) layoutChanged('K-Arena 橫濱', '找不到月份切換列')
   const items = $('li.schedule-list-item')
   const wanted = requestedMonth(pageUrl, 'y', 'm')
+  if (wanted) {
+    // 這頁是哪個月：月份切換列目前選取的那格（data-year／data-month）；官網忽略參數回了別月 → 丟錯
+    const active = $('.schedule__date-select-list-item.active').first()
+    const y = Number(active.attr('data-year')), m = Number(active.attr('data-month'))
+    if (!active.length || !(y >= 2000 && m >= 1 && m <= 12)) layoutChanged('K-Arena 橫濱', '找不到目前選取的月份')
+    if (`${y}-${pad2(m)}` !== wanted) layoutChanged('K-Arena 橫濱', `要 ${wanted} 卻回了 ${y}-${pad2(m)}`)
+  }
+  // 沒有連結的項目（例：「企業利用」）本來就不收，不算進「解析不出來」的分母
+  const linked = items.filter((_, item) => $(item).find('a.schedule-list-item__link').length > 0).length
   const entries: CalendarEntry[] = []
   items.each((_, item) => {
     const d = /^(20\d{2})\.(\d{1,2})\.(\d{1,2})\./.exec(clean($(item).find('.schedule-list-item__date').first().text()))
@@ -119,7 +136,7 @@ export function parseKArenaList(html: string, pageUrl: string, config: VenueCale
     if (!dateStart || !sourceUrl || !detailId || !title) return
     entries.push(jpEntry({ detailId, sourceUrl, pageUrl, title, category: 'live', dateStart, performer, showTime }))
   })
-  if (items.length && !entries.length) layoutChanged('K-Arena 橫濱', `有 ${items.length} 筆卻一筆都解析不出來`)
+  if (linked && !entries.length) layoutChanged('K-Arena 橫濱', `有 ${linked} 筆卻一筆都解析不出來`)
   return { fetched: items.length, entries }
 }
 
@@ -134,6 +151,13 @@ export function parseKyoceraDomeList(html: string, pageUrl: string, config: Venu
   if (!$('ul.month-select').length) layoutChanged('京瓷巨蛋大阪', '找不到月份切換')
   const boxes = $('section.event-box')
   const wanted = requestedMonth(pageUrl, 'yearId', 'monthId')
+  if (wanted) {
+    // 這頁是哪個月：月份切換中間的「2026年／12月」；官網忽略參數回了別月 → 丟錯
+    const now = $('ul.month-select li.now').first()
+    const y = Number(/(20\d{2})年/.exec(now.find('.year').text())?.[1]), m = Number(/(\d{1,2})月/.exec(now.find('.month').text())?.[1])
+    if (!(y >= 2000 && m >= 1 && m <= 12)) layoutChanged('京瓷巨蛋大阪', '找不到目前的月份')
+    if (`${y}-${pad2(m)}` !== wanted) layoutChanged('京瓷巨蛋大阪', `要 ${wanted} 卻回了 ${y}-${pad2(m)}`)
+  }
   const ids = fragmentIds()
   const entries: CalendarEntry[] = []
   boxes.each((_, box) => {
@@ -161,25 +185,23 @@ export function parseKyoceraDomeList(html: string, pageUrl: string, config: Venu
 // ── LaLa arena TOKYO-BAY：https://lalaarenatokyo-bay.com/event/（一頁含往後各月） ─────────────
 export function parseLalaArenaList(html: string, pageUrl: string, config: VenueCalendarConfig) {
   const $ = cheerio.load(html)
-  // 月份分頁籤（年／月）；卡片只寫「月.日」，年份依頁籤順序推
-  const tabs = $('.p-tabarea__tab').map((_, tab) => {
-    const y = Number(clean($(tab).find('.c-tab__year').text()))
-    const m = Number(clean($(tab).find('.c-tab__month').text()))
-    return y >= 2000 && m >= 1 && m <= 12 ? `${y}-${pad2(m)}` : null
-  }).get().filter(Boolean) as string[]
-  if (!tabs.length) layoutChanged('LaLa arena TOKYO-BAY', '找不到月份分頁籤')
-  const months = new Set(tabs)
-  let [year, prevMonth] = tabs[0].split('-').map(Number)
+  // 月份分頁籤（年／月）各自對到一個卡片容器（data-target="cardsN" ↔ div#cardsN.p-cards）。
+  // 卡片只寫「月.日」，年份取自它所在容器對應的頁籤（不靠卡片順序推）。
+  const tabMonth = new Map<string, { year: number; month: number }>()
+  $('.p-tabarea__tab').each((_, tab) => {
+    const year = Number(clean($(tab).find('.c-tab__year').text()))
+    const month = Number(clean($(tab).find('.c-tab__month').text()))
+    const target = $(tab).attr('data-target')
+    if (target && year >= 2000 && month >= 1 && month <= 12) tabMonth.set(target, { year, month })
+  })
+  if (!tabMonth.size) layoutChanged('LaLa arena TOKYO-BAY', '找不到月份分頁籤')
   const boxes = $('.p-event__box')
   const entries: CalendarEntry[] = []
   boxes.each((_, box) => {
     const md = /^(\d{1,2})\.(\d{1,2})/.exec(clean($(box).find('.p-eventbox__date').first().text()))
-    if (!md) return
-    const month = Number(md[1])
-    if (month < prevMonth) year++
-    prevMonth = month
-    // 推出來的年月必須是頁籤上有的月份，否則不猜
-    const dateStart = months.has(`${year}-${pad2(month)}`) ? dateKey(year, month, md[2]) : null
+    const tab = tabMonth.get($(box).closest('.p-cards').attr('id') ?? '')
+    // 卡片的月份必須和所在頁籤相同，否則不猜
+    const dateStart = md && tab && Number(md[1]) === tab.month ? dateKey(tab.year, tab.month, md[2]) : null
     const sourceUrl = sameSiteUrl($(box).find('a.p-eventbox__link').attr('href'), config, /^\/event\/\d+\/?$/)
     const detailId = sourceUrl ? new URL(sourceUrl).pathname.match(/\/event\/(\d+)\/?$/)?.[1] : undefined
     const title = clean($(box).find('.p-eventbox__title').first().text())

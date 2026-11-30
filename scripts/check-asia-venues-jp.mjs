@@ -27,6 +27,7 @@ const { runAutoPublish } = await import('../src/lib/autoPublish/runAutoPublish.t
 const { touchedFromPayload } = await import('../src/lib/crawlers/touchedCandidate.ts')
 const { canonicalCityKey, canonicalVenueKey, isSameShow } = await import('../src/lib/autoPublish/sameShow.ts')
 const { lookupVenue } = await import('../src/lib/venueAliases.ts')
+const { computeSourceHash } = await import('../src/lib/crawlers/sourceHash.ts')
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const fx = (n) => read(`scripts/fixtures/venues-jp/${n}.html`)
@@ -64,8 +65,12 @@ function emptyMonth(key, year, month) {
       .replace('<option value="2027-10" selected>', '<option value="2027-10">')
       .replace(`<option value="${year}-${String(month).padStart(2, '0')}">`, `<option value="${year}-${String(month).padStart(2, '0')}" selected>`)
   }
-  if (key === 'k-arena-yokohama') return fx('k-arena-2027-10').replace(/<li class="schedule-list-item">[\s\S]*?<\/li>/g, '')
-  return fx('kyocera-2027-10') // 官網 2027-10 本來就沒有場次
+  if (key === 'k-arena-yokohama') {
+    return fx('k-arena-2027-10').replace(/<li class="schedule-list-item">[\s\S]*?<\/li>/g, '')
+      .replaceAll('active" data-year="2027" data-month="10"', `active" data-year="${year}" data-month="${month}"`)
+  }
+  // 官網 2027-10 本來就沒有場次；把「目前月份」改成要的那個月
+  return fx('kyocera-2027-10').replace(/(<li class="now">\s*<p class="year">)2027年(<\/p>\s*<p class="month">)10月/g, `$1${year}年$2${month}月`)
 }
 
 // ── 1. 設定 ──────────────────────────────────────────────────────────────────
@@ -137,8 +142,13 @@ test('K-Arena 橫濱：完整日期、表演者、OPEN/START；只收該月；�
   const unit = v.selectVenueEntries([{ ...fest[0], performer: 'NCT DREAM / INI' }], IDOLS, '2026-11-01', C['k-arena-yokohama'].categories)
   assert.deepEqual(unit.eligible.map(({ idol }) => idol.id), ['nct-dream'])
   assert.deepEqual(eligible('k-arena-yokohama'), [])
-  // 官網忽略 ?y=&m=、回了 11 月 → 要 12 月時一筆都不收，並當成版型問題丟錯
-  assert.throws(() => jp.parseKArenaList(fx('k-arena-2026-11'), 'https://k-arena.com/schedule/?y=2026&m=12', C['k-arena-yokohama']), /解析不出來/)
+  // 官網忽略 ?y=&m=、回了 11 月 → 比對月份切換列目前選取的那格，丟錯
+  assert.throws(() => jp.parseKArenaList(fx('k-arena-2026-11'), 'https://k-arena.com/schedule/?y=2026&m=12', C['k-arena-yokohama']), /要 2026-12 卻回了 2026-11/)
+  // 某個月只有沒有連結的「企業利用」→ 合法的 0 筆，不丟錯（不拖累其他月份）
+  const corpOnly = fx('k-arena-2026-12').replace(/<li class="schedule-list-item">[\s\S]*?<\/li>/g, (li) => (li.includes('企業利用') ? li : ''))
+  assert.ok(corpOnly.includes('企業利用'))
+  const corp = jp.parseKArenaList(corpOnly, 'https://k-arena.com/schedule/?y=2026&m=12', C['k-arena-yokohama'])
+  assert.deepEqual([corp.fetched, corp.entries.length], [1, 0])
 })
 
 test('京瓷巨蛋大阪：日期取自官網錨點 id、表演者、開始時間；連結＝該月行程頁＋錨點', () => {
@@ -153,6 +163,16 @@ test('京瓷巨蛋大阪：日期取自官網錨點 id、表演者、開始時�
     ['txt', '2027-01-30', '17:00'], ['txt', '2027-01-31', '16:00'],
   ])
   assert.equal(jp.parseKyoceraDomeList(fx('kyocera-2027-10'), 'https://www.kyoceradome-osaka.jp/schedule/?yearId=2027&monthId=10', C['kyocera-dome-osaka']).entries.length, 0)
+  // 官網忽略 yearId／monthId、回了別月 → 比對「目前月份」，丟錯（空月份也擋得住）
+  assert.throws(() => jp.parseKyoceraDomeList(fx('kyocera-2026-11'), 'https://www.kyoceradome-osaka.jp/schedule/?yearId=2026&monthId=12', C['kyocera-dome-osaka']), /要 2026-12 卻回了 2026-11/)
+  assert.throws(() => jp.parseKyoceraDomeList(fx('kyocera-2027-10'), 'https://www.kyoceradome-osaka.jp/schedule/?yearId=2027&monthId=11', C['kyocera-dome-osaka']), /要 2027-11 卻回了 2027-10/)
+  // 同一天兩筆 → 片段加序號，連結與 source_hash 都不同
+  const html = fx('kyocera-2026-12')
+  const box = /<section class="event-box " id="event2026-12-19">[\s\S]*?<\/section>/.exec(html)[0]
+  const twice = jp.parseKyoceraDomeList(html.replace(box, box + box.replace('LE SSERAFIM', 'TWICE')), 'https://www.kyoceradome-osaka.jp/schedule/?yearId=2026&monthId=12', C['kyocera-dome-osaka'])
+  const same = twice.entries.filter((e) => e.dateStart === '2026-12-19')
+  assert.deepEqual(same.map((e) => [e.detailId, e.performer]), [['event2026-12-19', 'LE SSERAFIM'], ['event2026-12-19-2', 'TWICE']])
+  assert.notEqual(computeSourceHash({ sourceUrl: same[0].sourceUrl }), computeSourceHash({ sourceUrl: same[1].sourceUrl }))
 })
 
 test('LaLa arena TOKYO-BAY：卡片只有「月.日」→ 年份依月份頁籤推（跨年正確）；只收 ENTERTAINMENT', () => {
@@ -169,6 +189,17 @@ test('LaLa arena TOKYO-BAY：卡片只有「月.日」→ 年份依月份頁籤�
   assert.equal(jp.jpShowTime('開演 12:30 開演 17:30'), undefined)
   assert.equal(jp.jpShowTime('開場 17:30 / 開演 19:00'), '19:00')
   assert.equal(jp.jpShowTime('OPEN 15:30 / START 17:00'), '17:00')
+  // 販售／受付時間不是開演；RESTART 不算 START
+  assert.equal(jp.jpShowTime('グッズ販売開始 10:00'), undefined)
+  assert.equal(jp.jpShowTime('受付開始 9:00 開演 18:00'), '18:00')
+  assert.equal(jp.jpShowTime('RESTART 20:00'), undefined)
+  assert.equal(jp.jpShowTime('開始 18:00'), '18:00')
+  // 年份取自卡片所在容器對應的頁籤：相鄰兩張卡片跨 12 個月（2026-12 → 2027-12）也不會算錯年
+  const card = (n) => `<div class="p-event__box"><a class="p-eventbox__link" href="https://lalaarenatokyo-bay.com/event/${n}/"></a><a class="c-category__link">ENTERTAINMENT</a><p class="p-eventbox__date">12.5</p><p class="p-eventbox__title">TWICE ${n}</p></div>`
+  const tabs = '<div class="p-tabarea__tab" data-target="cards1"><span class="c-tab__year">2026</span><span class="c-tab__month">12</span></div><div class="p-tabarea__tab" data-target="cards2"><span class="c-tab__year">2027</span><span class="c-tab__month">12</span></div><div class="p-tabarea__tab" data-target="cards3"><span class="c-tab__year">2027</span><span class="c-tab__month">01</span></div>'
+  const far = jp.parseLalaArenaList(`${tabs}<div id="cards1" class="p-cards">${card(1)}</div><div id="cards2" class="p-cards">${card(2)}</div><div id="cards3" class="p-cards">${card(3)}</div>`, C['lala-arena-tokyo-bay'].listUrl, C['lala-arena-tokyo-bay'])
+  // 第 3 張寫 12.5 卻放在 2027-01 的容器 → 月份不符，不猜
+  assert.deepEqual(far.entries.map((e) => [e.detailId, e.dateStart]), [['1', '2026-12-05'], ['2', '2027-12-05']])
 })
 
 test('連結一律同站 https、在本館節目頁路徑底下；版型改掉丟錯、合法空月不丟錯', () => {
@@ -182,12 +213,14 @@ test('連結一律同站 https、在本館節目頁路徑底下；版型改掉�
     assert.throws(() => fn('<html>改版了</html>', c.listUrl, c), /版型/, c.venueKey)
   }
   assert.equal(jp.parseTokyoDomeList(emptyMonth('tokyo-dome', 2027, 2), 'https://www.tokyo-dome.co.jp/dome/event?date=2027-02-01', C['tokyo-dome']).entries.length, 0)
-  assert.equal(jp.parseKArenaList(emptyMonth('k-arena-yokohama'), 'https://k-arena.com/schedule/?y=2027&m=2', C['k-arena-yokohama']).entries.length, 0)
+  assert.equal(jp.parseKArenaList(emptyMonth('k-arena-yokohama', 2027, 2), 'https://k-arena.com/schedule/?y=2027&m=2', C['k-arena-yokohama']).entries.length, 0)
+  assert.equal(jp.parseKyoceraDomeList(emptyMonth('kyocera-dome-osaka', 2027, 2), 'https://www.kyoceradome-osaka.jp/schedule/?yearId=2027&monthId=2', C['kyocera-dome-osaka']).entries.length, 0)
 })
 
 test('取消／延期：日文「公演中止」「延期」與括號寫法都改成 cancelled、不收', () => {
   const ka = (title) => `<ul><li class="schedule__date-select-list-item"></li></ul><ul><li class="schedule-list-item"><p class="schedule-list-item__date">2026.12.20.Sun.</p><a class="schedule-list-item__link" href="https://k-arena.com/schedule/20261220-1/"><h2 class="schedule-list-item__title">${title}</h2><p class="schedule-list-item__artist">TWICE</p></a></li></ul>`
-  for (const title of ['【公演中止】TWICE LIVE', 'TWICE LIVE 公演延期となりました', '(中止)TWICE LIVE', '【中止】TWICE LIVE']) {
+  for (const title of ['【公演中止】TWICE LIVE', 'TWICE LIVE 公演延期となりました', '(中止)TWICE LIVE', '【中止】TWICE LIVE',
+    '【公演延期】TWICE LIVE', '【開催延期】TWICE LIVE', '＜公演中止＞TWICE LIVE', 'TWICE LIVE 公演見合わせ', 'TWICE LIVE ※延期']) {
     const [e] = jp.parseKArenaList(ka(title), C['k-arena-yokohama'].listUrl, C['k-arena-yokohama']).entries
     assert.equal(e.category, 'cancelled', title)
     assert.equal(v.selectVenueEntries([e], IDOLS, TODAY, C['k-arena-yokohama'].categories).eligible.length, 0)
@@ -215,10 +248,10 @@ test('候選：只放標題、日期／時間、場館、連結；country_code J
   const { c, p, entries } = listAll('tokyo-dome')
   const enhypen = p.fromListEntry(entries.find((e) => e.dateStart === '2026-12-01'), 'enhypen', SOURCE(c), c)
   assert.equal(new Date(enhypen.raw_data.starts_at).toISOString(), '2026-12-01T09:30:00.000Z')
-  // 每筆連結都不同（source_hash 資料庫唯一）
+  // 每筆 source_hash 都不同（資料庫唯一索引；片段保留在雜湊裡）
   for (const key of JP_KEYS) {
     const { entries: es } = listAll(key)
-    assert.equal(new Set(es.map((e) => e.sourceUrl)).size, es.length, key)
+    assert.equal(new Set(es.map((e) => computeSourceHash({ sourceUrl: e.sourceUrl }))).size, es.length, key)
   }
 })
 
@@ -289,7 +322,8 @@ test('執行器（dry-run）：只抓列表頁、不抓詳情頁；不寫資料�
     assert.deepEqual(fetched, urls, `${key} 只抓列表頁`)
     assert.deepEqual(writes, [], `${key} dry-run 不寫資料庫`)
     if (want[key]) assert.equal(r.wouldInsertList.length, want[key].length, key)
-    assert.ok(r.wouldInsertList.every((x) => !/詳細|detail/i.test(x.sourceUrl) || key === 'lala-arena-tokyo-bay'))
+    // 候選連結＝列表上本館自己的網址（東京巨蛋／京瓷是月份頁＋片段；K-Arena／LaLa 是活動頁，但不去抓）
+    for (const x of r.wouldInsertList) assert.ok(x.sourceUrl.startsWith(C[key].listUrl), `${key} ${x.sourceUrl}`)
   }
 })
 
