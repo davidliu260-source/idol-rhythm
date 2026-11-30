@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
+// 追蹤寫入權限收緊（migration 077）的放行用：本檔內遮蔽 readdirSync 時呼叫原本的函式
+import { readdirSync as listMigrationsForUserFollows } from 'node:fs'
 import { registerHooks } from 'node:module'
 
 registerHooks({ resolve(specifier, context, nextResolve) {
@@ -198,6 +200,8 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   autoTranslateAllowed.push(':(exclude)src/lib/crawlers/venueCalendarTw.ts')
   // 亞洲場次 PR 3（日本四館）只放行新的日本四館 parser（只讀列表、存檔內容由 check-asia-venues-jp.mjs 鎖住）
   autoTranslateAllowed.push(':(exclude)src/lib/crawlers/venueCalendarJp.ts')
+  // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
+  autoTranslateAllowed.push(':(exclude)supabase/migrations/077_user_follows_insert_columns.sql')
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
   autoTranslateAllowed.push(':(exclude)supabase/migrations/075_idol_fan_stats.sql')
   const changedProtected = execFileSync('git', ['diff', '--name-only', base, '--', ...protectedPaths, ...must3Allowed, b2v2Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' }).trim().split('\n').filter(Boolean)
@@ -206,6 +210,8 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   assert.deepEqual(unexpected, [], `受保護路徑有非 await getSupabaseServerClient 的變更：${unexpected.join(', ')}`)
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...protectedPaths, ...must3Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' })
   assert.equal(untracked, '', '受保護路徑出現未追蹤檔案')
+  // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
+  const readdirSync = (dir, options) => listMigrationsForUserFollows(dir, options).filter((f) => (typeof f === 'string' ? f : f.name) !== '077_user_follows_insert_columns.sql')
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（075 另由 check-idol-fan-stats.mjs 鎖住）
   for (const file of readdirSync(new URL('supabase/migrations/', root), { withFileTypes: true }).filter((f) => f.name !== '075_idol_fan_stats.sql')) {
     const number = file.name.match(/^\d+/)?.[0]

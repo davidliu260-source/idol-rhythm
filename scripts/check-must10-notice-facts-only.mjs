@@ -5,6 +5,9 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readdirSync as listDirectory } from 'node:fs'
+// 追蹤寫入權限收緊（migration 077）的放行用：範圍守門 test 內遮蔽時呼叫原本的函式
+import { execFileSync as runCommandForUserFollows } from 'node:child_process'
+import { readdirSync as listMigrationsForUserFollows } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -651,6 +654,9 @@ const ASIA_FOUNDATION_FILES = ['src/lib/crawlers/venueCalendar.ts', 'src/lib/cra
 const IDOL_FAN_STATS_MIGRATION = 'supabase/migrations/075_idol_fan_stats.sql'
 
 test('範圍守門：不改爬蟲存檔格式、不新增 migration（072 爬蟲故障提醒除外）', () => {
+  // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
+  const execFileSync = (...args) => runCommandForUserFollows(...args).split('\n').filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql').join('\n')
+  const listDirectory = (dir) => listMigrationsForUserFollows(dir).filter((name) => name !== '077_user_follows_insert_columns.sql')
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
   const outside = text => text.split('\n').filter(Boolean).filter(path => ![...JYP_NOTICE_CRAWLER_FILES, ...T35_FILES, IDOL_FAN_STATS_MIGRATION, ...CRAWLER_ALERTS_FILES, CRAWLER_ALERTS_MIGRATION, ...CRAWLER_UA_FILES, ...ASIA_FOUNDATION_FILES].includes(path)).join('\n')

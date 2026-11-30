@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
+// 追蹤寫入權限收緊（migration 077）的放行用：本檔內遮蔽 readdirSync 時呼叫原本的函式
+import { readdirSync as listMigrationsForUserFollows } from 'node:fs'
 import {
   choiceToTypes,
   isReminderType,
@@ -86,6 +88,8 @@ check('提醒寫入與快速開關', () => {
 
 check('cron 支援前一週，067 之後只允許 068、069、070 與 071', () => {
   assert.match(read('src/app/api/cron/dispatch-reminders/route.ts'), /'week_before'/)
+  // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
+  const readdirSync = (dir) => listMigrationsForUserFollows(dir).filter((name) => name !== '077_user_follows_insert_columns.sql')
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（075 另由 check-idol-fan-stats.mjs 鎖住）
   const migrations = readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((name) => name !== '075_idol_fan_stats.sql')
   for (const path of migrations) {
@@ -113,6 +117,8 @@ check('提醒、單一偶像 ICS 與既有 migrations 維持 merge-base 版本',
       ':(exclude)supabase/migrations/074_idol_social_links.sql',
       // Must #12：公開 ICS 快取標頭
       ':(exclude)src/app/api/ics/idols',
+      // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
+      ':(exclude)supabase/migrations/077_user_follows_insert_columns.sql',
       // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
       ':(exclude)supabase/migrations/075_idol_fan_stats.sql',
     ], { cwd: repoRoot }),
