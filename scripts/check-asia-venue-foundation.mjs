@@ -159,6 +159,12 @@ test('場館別名：容易撞名的不會被併在一起；不認得的原樣�
   assert.equal(lookupVenue('東京ドーム（シティホール）'), null)
   assert.equal(lookupVenue('AsiaWorld-Expo (Hall 10)'), null)
   assert.equal(lookupVenue('高雄流行音樂中心（LIVE WAREHOUSE）'), null)
+  assert.equal(lookupVenue('Tokyo Dome (City Hall)'), null)
+  assert.equal(lookupVenue('亞洲國際博覽館（10號館）'), null)
+  assert.equal(lookupVenue('東京ドーム（市民ホール）'), null)
+  assert.equal(lookupVenue('高雄巨蛋（高雄市左營區博愛二路757號）')?.key, 'kaoarena')
+  assert.equal(lookupVenue('Philippine Arena (Bulacan)')?.key, 'philippine-arena')
+  assert.equal(lookupVenue('啟德體育園主場館')?.key, 'kai-tak-stadium')
   assert.notEqual(canonicalVenueKey('Kai Tak Stadium'), canonicalVenueKey('Kai Tak Arena'))
   // 子字串不算
   assert.equal(lookupVenue('東京巨蛋飯店'), null)
