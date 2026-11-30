@@ -86,7 +86,8 @@ check('提醒寫入與快速開關', () => {
 
 check('cron 支援前一週，067 之後只允許 068、069、070 與 071', () => {
   assert.match(read('src/app/api/cron/dispatch-reminders/route.ts'), /'week_before'/)
-  const migrations = readdirSync(new URL('../supabase/migrations/', import.meta.url))
+  // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（075 另由 check-idol-fan-stats.mjs 鎖住）
+  const migrations = readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((name) => name !== '075_idol_fan_stats.sql')
   for (const path of migrations) {
     const number = path.match(/^\d+/)
     assert.ok(!number || Number(number[0]) < 68 || ['068_calendar_feed_tokens.sql', '069_auto_publish_blocked_reason.sql', '070_event_translation_attempts.sql', '071_event_error_reports.sql', '072_crawler_source_alerts.sql', '073_t35_ticket_sales_country_time_status.sql'].includes(path), path)
@@ -110,6 +111,8 @@ check('提醒、單一偶像 ICS 與既有 migrations 維持 merge-base 版本',
       ':(exclude)supabase/migrations/073_t35_ticket_sales_country_time_status.sql',
       // Must #12：公開 ICS 快取標頭
       ':(exclude)src/app/api/ics/idols',
+      // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
+      ':(exclude)supabase/migrations/075_idol_fan_stats.sql',
     ], { cwd: repoRoot }),
     'Protected paths differ from the merge-base with origin/main, or git diff failed',
   )
