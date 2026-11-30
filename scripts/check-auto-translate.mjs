@@ -470,6 +470,8 @@ test('受保護路徑維持與 origin/main 的 merge base 一致', () => {
     ':(exclude)src/lib/autoPublish/evaluateCandidate.ts',
     // T35（售票階段／國家代碼／時間狀態）只放行 migration 073 與林口→桃園
     ':(exclude)supabase/migrations/073_t35_ticket_sales_country_time_status.sql', ':(exclude)src/lib/crawlers/taiwanEventCleanup.ts',
+    // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
+    ':(exclude)supabase/migrations/074_idol_social_links.sql',
     // Must #12：公開 ICS 快取標頭、ICS 往前讀 31 天（日期下限）（私人／token ICS 不放行）
     ':(exclude)src/app/api/ics/idols', ':(exclude)src/lib/ics/publicIcsCache.ts', ':(exclude)src/lib/ics/feedLookback.ts', ':(exclude)src/lib/ics/supabaseFeedStore.ts', ':(exclude)src/lib/ics/buildIcs.ts',
     // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075

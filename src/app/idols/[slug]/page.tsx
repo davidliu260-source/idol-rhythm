@@ -21,6 +21,7 @@ import { getIdolDetail, getIdolPastEventsForPage } from './data'
 import PastEventsSection from './PastEventsSection'
 import FollowIdolButton from './FollowIdolButton'
 import SubscribeCalendarButton from './SubscribeCalendarButton'
+import IdolSocialLinks from './IdolSocialLinks'
 import StaleDayGuard from '@/components/StaleDayGuard'
 import { getActiveIdols } from '@/lib/supabase/events'
 import { taipeiToday } from '@/lib/taipeiDate'
@@ -120,6 +121,8 @@ export default async function IdolDetailPage({ params }: IdolPageProps) {
             </div>
           </div>
         </section>
+
+        <IdolSocialLinks idol={idol} />
 
         <section className="grid grid-cols-2 gap-2">
           <StatTile label="即將到來" value={`${upcoming.length}`} accent="pink" />

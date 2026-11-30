@@ -64,6 +64,11 @@ interface SupabaseIdolRow {
   description: string | null
   is_active: boolean
   avatar_url: string | null
+  /** migration 074（select('*') 會帶回；還沒貼 074 時沒有這些欄位） */
+  instagram_url?: string | null
+  youtube_url?: string | null
+  x_url?: string | null
+  official_site_url?: string | null
 }
 
 interface SupabaseEventSourceRow {
@@ -160,6 +165,10 @@ function rowToIdol(row: SupabaseIdolRow): Idol {
     following: false, // UI state — managed by localStorage / auth layer
     description: row.description ?? '',
     avatarUrl: row.avatar_url ?? null,
+    instagramUrl: row.instagram_url ?? null,
+    youtubeUrl: row.youtube_url ?? null,
+    xUrl: row.x_url ?? null,
+    officialSiteUrl: row.official_site_url ?? null,
   }
 }
 

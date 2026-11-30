@@ -388,7 +388,8 @@ await check('沒有新增 migration，也沒有獨立的未讀 RPC／count API',
   const changed = execFileSync('git', ['diff', '--name-only', base, 'HEAD'], { cwd: ROOT, encoding: 'utf8' })
     .split('\n').filter((p) => p !== 'supabase/migrations/075_idol_fan_stats.sql').join('\n')
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' })
-  const names = `${changed}\n${untracked}`
+  // 藝人主頁豐富化 PR 3（官方社群連結）只放行已追蹤的 migration 074
+  const names = `${changed}\n${untracked}`.split('\n').filter((p) => p !== 'supabase/migrations/074_idol_social_links.sql').join('\n')
   assert.doesNotMatch(names, /supabase\/migrations\//)
 
   for (const file of readdirSync(ROOT + '/supabase/migrations', { withFileTypes: true })) {

@@ -150,6 +150,8 @@ check('爬蟲、ICS、API、提醒排程、Supabase 與 Vercel 路徑維持分�
     ':(exclude)src/lib/crawlers/jypNotice.ts', ':(exclude)src/lib/crawlers/runActiveCrawlerSources.ts', ':(exclude)src/lib/crawlers/runJypNoticeFetcher.ts', ':(exclude)src/lib/crawlers/runJypScheduleFetcher.ts', ':(exclude)src/app/api/admin/crawlers/jyp-notice/run/route.ts', ':(exclude)src/app/api/admin/crawlers/jyp-schedule/run/route.ts',
     // T35 只放行 migration 073 與林口→桃園
     ':(exclude)supabase/migrations/073_t35_ticket_sales_country_time_status.sql', ':(exclude)src/lib/crawlers/taiwanEventCleanup.ts',
+    // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
+    ':(exclude)supabase/migrations/074_idol_social_links.sql',
     // Must #12：公開 ICS 快取標頭、ICS 往前讀 31 天（日期下限）（私人／token ICS 不放行）
     ':(exclude)src/app/api/ics/idols', ':(exclude)src/lib/ics/publicIcsCache.ts', ':(exclude)src/lib/ics/feedLookback.ts', ':(exclude)src/lib/ics/supabaseFeedStore.ts', ':(exclude)src/lib/ics/buildIcs.ts',
     // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075

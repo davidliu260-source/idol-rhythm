@@ -20,6 +20,11 @@ export interface Idol {
   following: boolean
   description: string
   avatarUrl?: string | null
+  /** migration 074；欄位還不存在時是 undefined。前台一律經 listIdolSocialLinks 檢查後才顯示。 */
+  instagramUrl?: string | null
+  youtubeUrl?: string | null
+  xUrl?: string | null
+  officialSiteUrl?: string | null
 }
 
 // ── Event ─────────────────────────────────────────────────────────────────────
