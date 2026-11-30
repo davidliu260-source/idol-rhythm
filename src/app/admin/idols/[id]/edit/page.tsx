@@ -5,7 +5,7 @@ import { ArrowLeft, FileEdit, Lock } from 'lucide-react'
 import { getSupabaseServerClient } from '@/lib/supabase/serverClient'
 import { getCurrentAdmin } from '@/lib/supabase/adminAuth'
 import EditIdolForm from './EditIdolForm'
-import EditIdolSocialLinksForm from './EditIdolSocialLinksForm'
+import EditIdolSocialLinksForm, { type SocialLinksLoadStatus } from './EditIdolSocialLinksForm'
 import type { SocialLinksFormValues } from './socialLinksActions'
 import { isMissingSocialColumnsError } from '@/lib/socialLinks'
 
@@ -54,21 +54,22 @@ async function getIdolById(id: string): Promise<IdolDetail | null> {
 // 074 的官方連結另外讀：欄位還不存在時主表單照常可用，小表單顯示「請先貼 074」。
 async function getIdolSocialLinksForAdmin(
   id: string,
-): Promise<{ available: boolean; values: SocialLinksFormValues }> {
+): Promise<{ status: SocialLinksLoadStatus; values: SocialLinksFormValues }> {
   const empty: SocialLinksFormValues = { instagram: '', youtube: '', x: '', official_site: '' }
   const supabase = await getSupabaseServerClient()
-  if (!supabase) return { available: false, values: empty }
+  if (!supabase) return { status: 'error', values: empty }
   const { data, error } = await supabase
     .from('idols')
     .select('instagram_url, youtube_url, x_url, official_site_url')
     .eq('id', id)
     .maybeSingle<{ instagram_url: string | null; youtube_url: string | null; x_url: string | null; official_site_url: string | null }>()
   if (error) {
-    if (!isMissingSocialColumnsError(error)) console.error('[admin idol social links] read failed', error.code ?? null)
-    return { available: false, values: empty }
+    if (isMissingSocialColumnsError(error)) return { status: 'missing', values: empty }
+    console.error('[admin idol social links] read failed', error.code ?? null)
+    return { status: 'error', values: empty }
   }
   return {
-    available: true,
+    status: 'ok',
     values: {
       instagram: data?.instagram_url ?? '',
       youtube: data?.youtube_url ?? '',
@@ -200,7 +201,7 @@ export default async function AdminEditIdolPage({
 
       {/* 074：官方社群連結（另外存檔） */}
       <div className="px-4 mt-5">
-        <EditIdolSocialLinksForm idolId={id} slug={idol.slug} available={social.available} initial={social.values} />
+        <EditIdolSocialLinksForm idolId={id} status={social.status} initial={social.values} />
       </div>
     </div>
   )

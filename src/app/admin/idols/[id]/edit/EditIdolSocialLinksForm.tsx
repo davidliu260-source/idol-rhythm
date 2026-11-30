@@ -5,22 +5,24 @@ import { Loader2 } from 'lucide-react'
 import { SOCIAL_PLATFORMS, normalizeSocialUrl } from '@/lib/socialLinks'
 import { updateIdolSocialLinks, type SocialLinksFormValues } from './socialLinksActions'
 
+// text-base（16px）避免 iOS Safari 對焦時放大畫面；桌機維持 text-sm
 const inputCls =
-  'w-full rounded-xl border border-card-border bg-bg px-3 py-2.5 text-sm text-text-base placeholder:text-muted/40 focus:outline-none focus:border-violet-500/60 transition-colors'
+  'w-full rounded-xl border border-card-border bg-bg px-3 py-2.5 text-base sm:text-sm text-text-base placeholder:text-muted/40 focus:outline-none focus:border-violet-500/60 transition-colors'
 
 /**
  * 後台「官方社群連結」小表單（藝人主頁豐富化 PR 3）。和主表單分開存檔。
- * available = false 代表資料庫還沒有 074 的欄位：只顯示提示，不給編輯。
+ * status = 'missing'：資料庫還沒有 074 的欄位，只顯示「請先貼 074」；
+ * status = 'error'：讀取失敗（網路、權限等），只顯示「請重新整理」，不誤導去重貼 074。
  */
+export type SocialLinksLoadStatus = 'ok' | 'missing' | 'error'
+
 export default function EditIdolSocialLinksForm({
   idolId,
-  slug,
-  available,
+  status,
   initial,
 }: {
   idolId: string
-  slug: string
-  available: boolean
+  status: SocialLinksLoadStatus
   initial: SocialLinksFormValues
 }) {
   const [values, setValues] = useState<SocialLinksFormValues>(initial)
@@ -28,12 +30,14 @@ export default function EditIdolSocialLinksForm({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  if (!available) {
+  if (status !== 'ok') {
     return (
       <div className="rounded-xl bg-card border border-card-border px-4 py-4 flex flex-col gap-2">
         <p className="text-xs font-semibold text-muted uppercase tracking-wide">官方社群連結</p>
         <p className="text-xs text-amber-300/90 leading-snug">
-          資料庫還沒有官方連結欄位。請先在 Supabase SQL Editor 貼上 migration 074，再回來填寫。
+          {status === 'missing'
+            ? '資料庫還沒有官方連結欄位。請先在 Supabase SQL Editor 貼上 migration 074，再回來填寫。'
+            : '讀取官方連結失敗，請重新整理頁面再試。'}
         </p>
       </div>
     )
@@ -52,7 +56,7 @@ export default function EditIdolSocialLinksForm({
     }
     setSubmitting(true)
     try {
-      const result = await updateIdolSocialLinks(idolId, slug, values)
+      const result = await updateIdolSocialLinks(idolId, values)
       if ('error' in result) setError(result.error)
       else {
         setValues(result.saved)
@@ -80,6 +84,9 @@ export default function EditIdolSocialLinksForm({
             id={`social-${platform.key}`}
             type="url"
             inputMode="url"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
             value={values[platform.key]}
             onChange={(e) => setValues((prev) => ({ ...prev, [platform.key]: e.target.value }))}
             placeholder={`例：${platform.example}`}

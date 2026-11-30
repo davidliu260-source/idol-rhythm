@@ -74,6 +74,15 @@ await check('X：x.com 與 twitter.com 都通過；handle 超過 15 字、貼文
   rejected('x', 'https://x.com/ABCDEFGHIJKLMNOP')
   rejected('x', 'https://x.com/JYPETWICE/status/1')
   rejected('x', 'https://x.co/JYPETWICE')
+  rejected('x', 'https://x.com/home')
+  rejected('x', 'https://x.com@evil.example/JYPETWICE')
+})
+await check('IG／X 系統路徑（不是帳號）不收、前台也不顯示；輸入不是字串回錯誤不丟例外', () => {
+  rejected('instagram', 'https://www.instagram.com/explore/')
+  rejected('instagram', 'https://www.instagram.com/p')
+  assert.deepEqual(listIdolSocialLinks({ instagramUrl: 'https://www.instagram.com/explore/', xUrl: 'https://x.com/search' }), [])
+  rejected('instagram', 123)
+  rejected('youtube', {})
 })
 await check('官網：https 才收、保留路徑；http、javascript:、引號擋；太長擋', () => {
   assert.equal(value('official_site', 'https://twice.jype.com/'), 'https://twice.jype.com/')
@@ -100,9 +109,12 @@ await check('074 未貼的錯誤判斷：42703／PGRST204 算、其他錯誤不�
   assert.equal(isMissingSocialColumnsError({ code: '42703', message: 'column idols.instagram_url does not exist' }), true)
   assert.equal(isMissingSocialColumnsError({ code: 'PGRST204', message: "Could not find the 'x_url' column of 'idols' in the schema cache" }), true)
   assert.equal(isMissingSocialColumnsError({ code: '42501', message: 'permission denied for table idols' }), false)
+  assert.equal(isMissingSocialColumnsError({ code: '42501', message: 'permission denied for column instagram_url' }), false)
+  assert.equal(isMissingSocialColumnsError({ code: null, message: 'column idols.x_url does not exist' }), true)
   assert.equal(isMissingSocialColumnsError(null), false)
 })
 
+// 近似等價：JS 的 \s 比 Postgres 的 [:space:] 多擋幾個 Unicode 空白（前端較嚴，方向安全），其餘一字不差。
 await check('規則和 migration 074 的 CHECK 一致', () => {
   const sql = read('supabase/migrations/074_idol_social_links.sql')
   for (const p of SOCIAL_PLATFORMS) {
@@ -119,8 +131,6 @@ await check('規則和 migration 074 的 CHECK 一致', () => {
 })
 
 await check('rowToIdol：欄位不存在（074 未貼）回 null、有值照搬', async () => {
-  process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://supabase.invalid'
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-for-check-only'
   const src = read('src/lib/supabase/events.ts')
   for (const [col, field] of [['instagram_url', 'instagramUrl'], ['youtube_url', 'youtubeUrl'], ['x_url', 'xUrl'], ['official_site_url', 'officialSiteUrl']]) {
     assert.match(src, new RegExp(`${field}:\\s*row\\.${col} \\?\\? null`))
@@ -149,6 +159,9 @@ await check('後台：存檔要 admin、只改 4 欄、主表單與 updateIdol �
   assert.ok(adminAt > 0 && updateAt > adminAt, '要先檢查 admin 再更新')
   assert.match(action, /if \(!isAdmin\) return \{ error/)
   assert.match(action, /update\[platform\.column\] = result\.value/)
+  assert.match(action, /\.eq\('id', idolId\)\.select\('slug'\)/, '要確認真的更新到一列，並用資料庫的 slug 刷新前台')
+  assert.match(action, /if \(!slug\) return \{ error/)
+  assert.doesNotMatch(action, /slug: string,\n/, '不收前端傳來的 slug')
   assert.match(action, /normalizeSocialUrl\(platform\.key/)
   const form = read('src/app/admin/idols/[id]/edit/EditIdolSocialLinksForm.tsx')
   assert.match(form, /請先在 Supabase SQL Editor 貼上 migration 074/)

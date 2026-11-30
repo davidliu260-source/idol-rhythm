@@ -50,6 +50,19 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformConfig[] = [
 
 export const SOCIAL_URL_MAX_LENGTH = 300
 
+/** IG／X 的系統路徑（不是帳號），格式雖然合法也不收。只在程式端擋，資料庫 CHECK 不跟著改。 */
+const RESERVED_HANDLES: Partial<Record<SocialPlatform, ReadonlySet<string>>> = {
+  instagram: new Set(['p', 'reel', 'reels', 'explore', 'stories', 'accounts', 'tv', 'direct', 'about', 'developer', 'legal']),
+  x: new Set(['home', 'search', 'explore', 'i', 'intent', 'settings', 'share', 'hashtag', 'messages', 'notifications', 'login', 'signup', 'tos', 'privacy']),
+}
+
+function isReservedHandle(platform: SocialPlatform, url: string): boolean {
+  const reserved = RESERVED_HANDLES[platform]
+  if (!reserved) return false
+  const handle = url.replace(/^https:\/\/[^/]+\//, '').replace(/\/$/, '').toLowerCase()
+  return reserved.has(handle)
+}
+
 export type IdolSocialLinksInput = {
   instagramUrl?: string | null
   youtubeUrl?: string | null
@@ -76,13 +89,15 @@ export function normalizeSocialUrl(
   platform: SocialPlatform,
   input: string | null | undefined,
 ): { value: string | null } | { error: string } {
-  const config = SOCIAL_PLATFORMS.find((p) => p.key === platform)!
+  const config = SOCIAL_PLATFORMS.find((p) => p.key === platform)
+  if (!config) return { error: '不支援的平台' }
+  if (input != null && typeof input !== 'string') return { error: `${config.label} 網址格式不對` }
   const trimmed = (input ?? '').trim()
   if (!trimmed) return { value: null }
   if (trimmed.length > SOCIAL_URL_MAX_LENGTH) return { error: `${config.label} 網址太長` }
   const withoutQuery = platform === 'official_site' ? trimmed : trimmed.replace(/[?#].*$/, '')
-  if (!config.pattern.test(withoutQuery)) {
-    return { error: `${config.label} 網址格式不對，請貼 https 開頭的正式網址，例如 ${config.example}` }
+  if (!config.pattern.test(withoutQuery) || isReservedHandle(platform, withoutQuery)) {
+    return { error: `${config.label} 網址格式不對，請貼 https 開頭的帳號首頁網址，例如 ${config.example}` }
   }
   return { value: withoutQuery }
 }
@@ -94,7 +109,7 @@ export function listIdolSocialLinks(idol: IdolSocialLinksInput): { platform: Soc
     const raw = idol[FIELD[config.key]]
     if (typeof raw !== 'string') continue
     const url = raw.trim()
-    if (url.length > SOCIAL_URL_MAX_LENGTH || !config.pattern.test(url)) continue
+    if (url.length > SOCIAL_URL_MAX_LENGTH || !config.pattern.test(url) || isReservedHandle(config.key, url)) continue
     links.push({ platform: config.key, label: config.label, url })
   }
   return links
@@ -104,5 +119,7 @@ export function listIdolSocialLinks(idol: IdolSocialLinksInput): { platform: Soc
 export function isMissingSocialColumnsError(error: { code?: string | null; message?: string | null } | null): boolean {
   if (!error) return false
   if (error.code === '42703' || error.code === 'PGRST204') return true
+  // 有錯誤代碼但不是上面兩個（例如 42501 權限不足）就不是「074 未貼」，不要蓋掉真正原因
+  if (error.code) return false
   return /(instagram_url|youtube_url|x_url|official_site_url)/.test(error.message ?? '') && /column|欄位|schema cache/i.test(error.message ?? '')
 }

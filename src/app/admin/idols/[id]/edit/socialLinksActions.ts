@@ -13,7 +13,6 @@ export type SocialLinksFormValues = Record<SocialPlatform, string>
  */
 export async function updateIdolSocialLinks(
   idolId: string,
-  slug: string,
   values: SocialLinksFormValues,
 ): Promise<{ error: string } | { ok: true; saved: SocialLinksFormValues }> {
   const { isAdmin } = await getCurrentAdmin()
@@ -21,6 +20,10 @@ export async function updateIdolSocialLinks(
 
   const supabase = await getSupabaseServerClient()
   if (!supabase) return { error: 'Supabase 未設定，請檢查環境變數。' }
+
+  if (typeof idolId !== 'string' || !idolId || !values || typeof values !== 'object') {
+    return { error: '資料格式不對，請重新整理後再試。' }
+  }
 
   const update: Record<string, string | null> = {}
   const saved = {} as SocialLinksFormValues
@@ -31,7 +34,9 @@ export async function updateIdolSocialLinks(
     saved[platform.key] = result.value ?? ''
   }
 
-  const { error } = await supabase.from('idols').update(update).eq('id', idolId)
+  // 回傳 slug：確認真的有更新到這一列（id 不存在或被權限擋下時是 0 列、不會有 error），
+  // 前台要刷新的路徑也用資料庫裡的 slug，不信任前端傳來的值。
+  const { data, error } = await supabase.from('idols').update(update).eq('id', idolId).select('slug')
   if (error) {
     if (isMissingSocialColumnsError(error)) {
       return { error: '資料庫還沒有官方連結欄位：請先在 Supabase SQL Editor 貼上 migration 074。' }
@@ -39,8 +44,11 @@ export async function updateIdolSocialLinks(
     return { error: `更新失敗：${error.code ? `[${error.code}] ` : ''}${error.message}` }
   }
 
+  const slug = (data as { slug: string }[] | null)?.[0]?.slug
+  if (!slug) return { error: '找不到這位藝人，或沒有權限修改。' }
+
   revalidatePath(`/admin/idols/${idolId}`)
   revalidatePath(`/admin/idols/${idolId}/edit`)
-  if (/^[a-z0-9-]+$/.test(slug)) revalidatePath(`/idols/${slug}`)
+  revalidatePath(`/idols/${slug}`)
   return { ok: true, saved }
 }
