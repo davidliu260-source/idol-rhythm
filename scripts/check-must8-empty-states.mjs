@@ -200,9 +200,9 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   autoTranslateAllowed.push(':(exclude)src/lib/crawlers/venueCalendarTw.ts')
   // 亞洲場次 PR 3（日本四館）只放行新的日本四館 parser（只讀列表、存檔內容由 check-asia-venues-jp.mjs 鎖住）
   autoTranslateAllowed.push(':(exclude)src/lib/crawlers/venueCalendarJp.ts')
-  // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
   // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
   autoTranslateAllowed.push(':(exclude)supabase/migrations/077_user_follows_insert_columns.sql')
+  // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
   autoTranslateAllowed.push(':(exclude)supabase/migrations/075_idol_fan_stats.sql')
   const changedProtected = execFileSync('git', ['diff', '--name-only', base, '--', ...protectedPaths, ...must3Allowed, b2v2Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' }).trim().split('\n').filter(Boolean)
   // Next 15 cookies() 改為 await：受保護路徑若有變更，只允許在 getSupabaseServerClient() 前加 await。
