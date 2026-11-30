@@ -213,6 +213,16 @@ export default async function AdminEditIdolPage({
       <div className="px-4 mt-5">
         <EditIdolSocialLinksForm idolId={id} status={social.status} initial={social.values} />
       </div>
+
+      {/* 076：成員資料（獨立頁面） */}
+      <div className="px-4 mt-5">
+        <Link
+          href={`/admin/idols/${id}/members`}
+          className="flex min-h-11 items-center justify-center rounded-xl border border-card-border bg-card px-4 py-3 text-sm font-semibold text-text-base hover:border-violet-500/60"
+        >
+          編輯成員資料 →
+        </Link>
+      </div>
     </div>
   )
 }

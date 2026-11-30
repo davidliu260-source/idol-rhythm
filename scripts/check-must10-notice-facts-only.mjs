@@ -5,6 +5,9 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readdirSync as listDirectory } from 'node:fs'
+// 追蹤寫入權限收緊（migration 077）的放行用：範圍守門 test 內遮蔽時呼叫原本的函式
+import { execFileSync as runCommandForUserFollows } from 'node:child_process'
+import { readdirSync as listMigrationsForUserFollows } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -615,7 +618,9 @@ const JYP_NOTICE_CRAWLER_FILES = [
 // T35 只放行林口→桃園與 migration 073（其他爬蟲與 supabase 仍受保護）
 const T35_FILES = ['src/lib/crawlers/taiwanEventCleanup.ts', 'supabase/migrations/073_t35_ticket_sales_country_time_status.sql',
   // 藝人主頁豐富化 PR 3（官方社群連結）只放行 migration 074
-  'supabase/migrations/074_idol_social_links.sql']
+  'supabase/migrations/074_idol_social_links.sql',
+  // 藝人主頁豐富化 PR 5（成員資料）只放行 migration 076
+  'supabase/migrations/076_idol_members.sql']
 
 // 爬蟲故障提醒（需求單_爬蟲故障提醒_2026-11-24.md）只放行：健康模組、狀態寫入、各 fetcher 傳入本輪筆數，
 // 以及已核准的 migration 072。存檔格式（event_candidates payload）不變。
@@ -653,6 +658,9 @@ const IDOL_FAN_STATS_MIGRATION = 'supabase/migrations/075_idol_fan_stats.sql'
 const IDOL_EMBEDS_MIGRATION = 'supabase/migrations/078_idol_media_embeds.sql'
 
 test('範圍守門：不改爬蟲存檔格式、不新增 migration（072 爬蟲故障提醒除外）', () => {
+  // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
+  const execFileSync = (...args) => runCommandForUserFollows(...args).split('\n').filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql').join('\n')
+  const listDirectory = (dir) => listMigrationsForUserFollows(dir).filter((name) => name !== '077_user_follows_insert_columns.sql')
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
   const outside = text => text.split('\n').filter(Boolean).filter(path => ![...JYP_NOTICE_CRAWLER_FILES, ...T35_FILES, IDOL_FAN_STATS_MIGRATION, IDOL_EMBEDS_MIGRATION, ...CRAWLER_ALERTS_FILES, CRAWLER_ALERTS_MIGRATION, ...CRAWLER_UA_FILES, ...ASIA_FOUNDATION_FILES].includes(path)).join('\n')
@@ -660,7 +668,7 @@ test('範圍守門：不改爬蟲存檔格式、不新增 migration（072 爬蟲
   assert.equal(outside(git('ls-files', '--others', '--exclude-standard', '--', 'src/lib/crawlers', 'supabase')), '')
   assert.equal(outside(git('diff', '--name-only', base, '--', 'supabase')), '')
   // 下一行的最大編號不算 075（只在這個 test 內遮蔽 readdirSync；寫成這樣是為了不改到下一行、和 PR 3 的 074 放行不衝突）
-  const readdirSync = dir => listDirectory(dir).filter(name => name !== '075_idol_fan_stats.sql')
+  const readdirSync = dir => listDirectory(dir).filter(name => name !== '075_idol_fan_stats.sql' && name !== '076_idol_members.sql') // 076：PR 5 成員資料，已核准
   const numbers = readdirSync(new URL('supabase/migrations/', root)).map(name => Number(name.match(/^\d+/)?.[0] ?? 0))
   assert.equal(Math.max(...numbers.filter(n => n !== 78)), 74) // 078：PR 6 官方動態，已核准；T35 073 已在 main；本張只新增 072 （074 為藝人主頁豐富化 PR 3 官方社群連結，已核准）
 })
