@@ -11,7 +11,7 @@ import { taipeiToday } from '@/lib/taipeiDate'
 import ScheduleClient from './ScheduleClient'
 import { PAGE_HERO_SHELL } from './scheduleTheme'
 
-export const metadata = pageMetadata('/schedule', '偶像活動行事曆', '查看近期在台灣與線上的偶像演唱會、見面會、售票及直播行程。活動資訊整理自官方與可信媒體等公開來源，場次日期、開始時間、地點及售票方式以主辦公告為準。')
+export const metadata = pageMetadata('/schedule', '偶像活動行事曆', '查看近期在台灣、海外與線上的偶像演唱會、見面會、售票及直播行程。活動資訊整理自官方與可信媒體等公開來源，場次日期、開始時間、地點及售票方式以主辦公告為準。')
 
 export default async function SchedulePage() {
   const events = listUpcomingEvents(await getPublishedEvents({ throwOnQueryError: true }))

@@ -21,7 +21,7 @@ export const dynamicShareImageHeaders = {
 const brandCard: ShareCard = {
   title: '星動時刻',
   subtitle: 'Idol Rhythm',
-  date: '韓流偶像台灣行程',
+  date: '韓流偶像行程｜台灣與海外場次',
   accent: '#F36FB9',
 }
 

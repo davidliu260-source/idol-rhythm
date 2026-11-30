@@ -111,7 +111,8 @@ test('動態 metadata 包含專屬標題、台北日期、摘要、canonical 與
     assert.equal(metadata.twitter.card, 'summary_large_image')
     assert.equal(new URL(metadata.openGraph.images[0].url, SITE_URL).origin, SITE_URL)
   }
-  assert.match(idolMeta.title, /Test Group.*台灣.*演唱會/)
+  assert.match(idolMeta.title, /Test Group.*台灣與海外.*演唱會/)
+  assert.match(idolMeta.description, /在台灣與海外的演唱會/)
   assert.match(idolMeta.description, /테스트.*3 場未結束活動/)
   assert.match(idolMeta.description, /活動日期及場地以主辦公告為準。$/)
   assert.match(buildIdolMeta({ ...idol, koreanName: '' }, 0).description, /目前沒有公開場次/)
