@@ -82,12 +82,13 @@ check('日期條件：結束日（end_date ?? start_date ?? date）在 [一年�
   assert.throws(() => events.buildPastEventsDateFilter('', '2026-11-30'), /Invalid date key/)
 })
 
-check('預設值：Dave 核准 1 年、最多 50 場', () => {
+check('預設值：Dave 核准 1 年、最多 50 場；資料庫先多取 200 筆再依結束日截斷', () => {
   assert.equal(events.IDOL_PAST_EVENTS_LOOKBACK_DAYS, 365)
   assert.equal(events.IDOL_PAST_EVENTS_LIMIT, 50)
+  assert.equal(events.IDOL_PAST_EVENTS_FETCH_LIMIT, 200)
 })
 
-check('查詢：只查這位藝人、公開條件、新到舊、limit 50、明列欄位與 FK 指名', async () => {
+check('查詢：只查這位藝人、公開條件、新到舊、先取 200 筆、明列欄位與 FK 指名', async () => {
   requests.length = 0
   eventsRows = []
   await events.getIdolPastEvents('twice', { now: NOW })
@@ -104,7 +105,7 @@ check('查詢：只查這位藝人、公開條件、新到舊、limit 50、明�
   assert.equal(url.searchParams.get('trust_level'), 'in.(official,media,aggregator)')
   assert.equal(url.searchParams.get('or'), `(${events.buildPastEventsDateFilter('2025-11-30', '2026-11-30')})`)
   assert.equal(url.searchParams.get('order'), 'date.desc')
-  assert.equal(url.searchParams.get('limit'), '50')
+  assert.equal(url.searchParams.get('limit'), '200')
 })
 
 check('回來的列再過濾：今天結束、還在進行、別的藝人都不算過去', async () => {
@@ -120,11 +121,23 @@ check('回來的列再過濾：今天結束、還在進行、別的藝人都不�
   assert.equal(result[0].venueName, '臺北小巨蛋')
 })
 
-check('查詢失敗或空 slug：回空陣列、不丟錯', async () => {
+check('依結束日排序後才截斷：早開始、最近才結束的長期活動不會被截掉', async () => {
+  eventsRows = [
+    row({ id: 'single-11-25', date: '2026-11-25', start_date: '2026-11-25' }),
+    row({ id: 'single-11-20', date: '2026-11-20', start_date: '2026-11-20' }),
+    row({ id: 'long-run', date: '2026-08-01', start_date: '2026-08-01', end_date: '2026-11-28' }),
+  ]
+  const result = await events.getIdolPastEvents('twice', { now: NOW, limit: 2 })
+  eventsRows = []
+  assert.deepEqual(result.map((e) => e.id), ['long-run', 'single-11-25'])
+})
+
+check('查詢失敗：預設回空陣列；藝人頁用 throwOnQueryError 丟錯（ISR 保留舊頁）', async () => {
   eventsStatus = 500
   console.error = () => {}
   try {
     assert.deepEqual(await events.getIdolPastEvents('twice', { now: NOW }), [])
+    await assert.rejects(events.getIdolPastEvents('twice', { now: NOW, throwOnQueryError: true }), /query failed/)
   } finally {
     eventsStatus = 200
     console.error = originalConsoleError
@@ -182,6 +195,9 @@ check('頁面：接上「過去的活動」、仍是 ISR 300、不讀 cookies', 
   assert.match(section, /<details/)
   assert.match(section, /href=\{`\/events\/\$\{event\.id\}`\}/)
   assert.match(section, /過去的活動/)
+  assert.match(section, /IDOL_PAST_EVENTS_LIMIT/, '文案上限要用常數')
+  const data = read('src/app/idols/[slug]/data.ts')
+  assert.match(data, /getIdolPastEvents\(slug, \{ throwOnQueryError: true \}\)/)
 })
 
 check('分享圖不多查：getIdolDetail 沒有呼叫 getIdolPastEvents', () => {

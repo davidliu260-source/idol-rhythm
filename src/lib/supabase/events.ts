@@ -4,6 +4,7 @@ import type { Event, EventType, EventSubType, EventStatus, EventSource, TrustLev
 import { getSupabaseClient } from './client'
 import { rowToTicketSale, sortTicketSales, type TicketSale, type TicketSaleRow } from '../ticketSales'
 import { addDaysToKey, isEventEnded, taipeiToday } from '../taipeiDate'
+import { sortPastEvents } from '../idolPastEvents'
 
 // ── Supabase row shapes (snake_case, mirrors the DB schema) ───────────────────
 
@@ -286,6 +287,13 @@ export async function getPublishedEvents({
 export const IDOL_PAST_EVENTS_LOOKBACK_DAYS = 365
 /** 藝人頁「過去的活動」：最多幾場。Dave 11/30 核准：50 場。 */
 export const IDOL_PAST_EVENTS_LIMIT = 50
+/**
+ * 資料庫先多取幾筆再在程式裡依「結束日」排序後截到 50 場。
+ * PostgREST 不能依 coalesce(end_date, start_date, date) 排序，只能依 date 新到舊；
+ * 若直接 limit 50，很早開始、最近才結束的長期活動（展覽、快閃）可能被截掉。
+ * 一年內超過 200 場時，最早開始的那些仍可能被截掉（目前實際資料遠低於此）。
+ */
+export const IDOL_PAST_EVENTS_FETCH_LIMIT = 200
 
 /**
  * 「已結束、而且在 [fromKey, beforeKey) 之間結束」的條件（PostgREST or 語法）。
@@ -306,6 +314,11 @@ export function buildPastEventsDateFilter(fromKey: string, beforeKey: string): s
 export interface IdolPastEventsOptions {
   lookbackDays?: number
   limit?: number
+  /**
+   * 只有「查詢本身失敗」才丟錯；沒有 client 仍回空陣列。
+   * ISR 頁面用：失敗就丟錯，Next 繼續提供上一份完整頁面，不會把「少一區」快取 5 分鐘。
+   */
+  throwOnQueryError?: boolean
   /** 測試用。 */
   now?: Date
 }
@@ -313,7 +326,7 @@ export interface IdolPastEventsOptions {
 /**
  * 藝人頁「過去的活動」：只查這位藝人（以 slug 篩主秀藝人），已發布、公開可信度、非取消、
  * 一年內已結束的活動，結束日新到舊，最多 50 場。
- * 失敗或沒有 client 一律回空陣列（只是少一個區塊，不讓整頁重新產生失敗）。
+ * 預設失敗回空陣列；藝人頁傳 throwOnQueryError，和「即將到來」一樣失敗就丟錯。
  * 同台演出（event_artists）前台尚未接上，這裡先不算。
  */
 export async function getIdolPastEvents(
@@ -321,6 +334,7 @@ export async function getIdolPastEvents(
   {
     lookbackDays = IDOL_PAST_EVENTS_LOOKBACK_DAYS,
     limit = IDOL_PAST_EVENTS_LIMIT,
+    throwOnQueryError = false,
     now = new Date(),
   }: IdolPastEventsOptions = {},
 ): Promise<Event[]> {
@@ -333,37 +347,51 @@ export async function getIdolPastEvents(
   if (!supabase) return []
 
   const today = taipeiToday(now)
+  let result: Awaited<ReturnType<typeof runPastEventsQuery>>
   try {
-    const { data, error } = await supabase
-      .from('events')
-      .select(`${PUBLISHED_EVENT_COLUMNS.join(', ')}, idols!events_idol_id_fkey!inner(slug, avatar_url, color), event_sources(id, event_id, level, label, type, url)`)
-      .eq('idols.slug', slug)
-      .eq('is_published', true)
-      .in('trust_level', [...PUBLIC_TRUST_LEVELS])
-      .neq('status', 'cancelled')
-      .or(buildPastEventsDateFilter(addDaysToKey(today, -lookbackDays), today))
-      .order('date', { ascending: false })
-      .limit(limit)
-
-    if (error || !data) {
-      if (error) {
-        console.error('[getIdolPastEvents] events query failed', {
-          code: error.code ?? null,
-          message: error.message ?? null,
-          details: error.details ?? null,
-          hint: error.hint ?? null,
-        })
-      }
-      return []
-    }
-
-    return (data as unknown as SupabaseEventRow[])
-      .map(rowToEvent)
-      .filter((event) => event.idolId === slug && isEventEnded(event, now) === true)
+    result = await runPastEventsQuery(supabase, slug, addDaysToKey(today, -lookbackDays), today, Math.max(limit, IDOL_PAST_EVENTS_FETCH_LIMIT))
   } catch (err) {
     console.error('[getIdolPastEvents] unexpected error', err instanceof Error ? err.message : String(err))
+    if (throwOnQueryError) throw new Error('Idol past events query failed')
     return []
   }
+  const { data, error } = result
+  if (error || !data) {
+    if (error) {
+      console.error('[getIdolPastEvents] events query failed', {
+        code: error.code ?? null,
+        message: error.message ?? null,
+        details: error.details ?? null,
+        hint: error.hint ?? null,
+      })
+    }
+    if (throwOnQueryError) throw new Error('Idol past events query failed')
+    return []
+  }
+
+  const ended = (data as unknown as SupabaseEventRow[])
+    .map(rowToEvent)
+    .filter((event) => event.idolId === slug && isEventEnded(event, now) === true)
+  return sortPastEvents(ended).slice(0, limit)
+}
+
+function runPastEventsQuery(
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  slug: string,
+  fromKey: string,
+  beforeKey: string,
+  fetchLimit: number,
+) {
+  return supabase
+    .from('events')
+    .select(`${PUBLISHED_EVENT_COLUMNS.join(', ')}, idols!events_idol_id_fkey!inner(slug, avatar_url, color), event_sources(id, event_id, level, label, type, url)`)
+    .eq('idols.slug', slug)
+    .eq('is_published', true)
+    .in('trust_level', [...PUBLIC_TRUST_LEVELS])
+    .neq('status', 'cancelled')
+    .or(buildPastEventsDateFilter(fromKey, beforeKey))
+    .order('date', { ascending: false })
+    .limit(fetchLimit)
 }
 
 /**

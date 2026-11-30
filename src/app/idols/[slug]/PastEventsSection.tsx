@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ChevronDown, ChevronRight, History, MapPin } from 'lucide-react'
 import type { Event } from '@/lib/types'
 import { getEventLocationLabel } from '@/lib/eventLocation'
+import { IDOL_PAST_EVENTS_LIMIT } from '@/lib/supabase/events'
 import {
   PAST_EVENTS_INITIAL_VISIBLE,
   formatPastEventDate,
@@ -17,6 +18,8 @@ export default function PastEventsSection({ events, idolName }: { events: Event[
   if (events.length === 0) return null
   const visible = events.slice(0, PAST_EVENTS_INITIAL_VISIBLE)
   const hidden = events.slice(PAST_EVENTS_INITIAL_VISIBLE)
+  // 「看更多」的第一組若和上面最後一組同月，標題加「（續）」
+  const lastVisibleMonth = groupPastEventsByMonth(visible).at(-1)?.key
 
   return (
     <section
@@ -28,7 +31,9 @@ export default function PastEventsSection({ events, idolName }: { events: Event[
         <h2 id="idol-past-events-heading" className="text-sm font-bold text-white">
           過去的活動
         </h2>
-        <span className="text-xs font-medium text-[#ff8bc8]">{events.length}</span>
+        <span className="text-xs font-medium text-[#ff8bc8]" aria-label={`共 ${events.length} 場`}>
+          {events.length}
+        </span>
       </div>
 
       <PastEventGroups events={visible} />
@@ -41,24 +46,27 @@ export default function PastEventsSection({ events, idolName }: { events: Event[
             <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
           </summary>
           <div className="mt-3">
-            <PastEventGroups events={hidden} />
+            <PastEventGroups events={hidden} continuedMonth={lastVisibleMonth} />
           </div>
         </details>
       )}
 
-      <p className="mt-3 text-[11px] leading-5 text-white/40">
-        列出 {idolName} 一年內已結束的公開活動，最多 50 場。
+      <p className="mt-3 text-[11px] leading-5 text-white/56">
+        列出 {idolName} 一年內已結束的公開活動，最多 {IDOL_PAST_EVENTS_LIMIT} 場。
       </p>
     </section>
   )
 }
 
-function PastEventGroups({ events }: { events: Event[] }) {
+function PastEventGroups({ events, continuedMonth }: { events: Event[]; continuedMonth?: string }) {
   return (
     <div className="space-y-4">
-      {groupPastEventsByMonth(events).map((group) => (
+      {groupPastEventsByMonth(events).map((group, index) => (
         <div key={group.key}>
-          <h3 className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-white/44">{group.label}</h3>
+          <h3 className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-white/60">
+            {group.label}
+            {index === 0 && group.key === continuedMonth ? '（續）' : ''}
+          </h3>
           <ul className="space-y-2">
             {group.events.map((event) => (
               <li key={event.id}>
@@ -69,12 +77,12 @@ function PastEventGroups({ events }: { events: Event[] }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium text-white/56">
                       {formatPastEventDate(event)}
-                      <span className="ml-2 rounded-full border border-white/12 px-1.5 py-0.5 text-[10px] text-white/50">
+                      <span className="ml-2 rounded-full border border-white/12 px-1.5 py-0.5 text-[10px] text-white/60">
                         已結束
                       </span>
                     </p>
                     <p className="mt-1 line-clamp-2 text-sm font-semibold text-white/80">{event.title}</p>
-                    <p className="mt-1 flex items-center gap-1 truncate text-xs text-white/46">
+                    <p className="mt-1 flex items-center gap-1 truncate text-xs text-white/56">
                       <MapPin aria-hidden="true" className="h-3 w-3 flex-shrink-0" />
                       <span className="truncate">{getEventLocationLabel(event)}</span>
                     </p>
