@@ -1,7 +1,9 @@
 /**
  * 藝人頁「你可能也喜歡」第一版（藝人主頁豐富化 PR 2）。純函式，只用現有資料，不需 migration：
- * 1. 同公司：agency 完全相同；或同一個集團（「HYBE / Pledis」與「HYBE / ADOR」都算 HYBE）。
- * 2. 同場館或同月：未來 90 天內，和這位藝人在同一場館、或同城市同月份有活動的其他藝人。
+ * 1. 同公司：agency 用「/」「×」切段後的集合相同（「HYBE / BigHit Music」＝「BigHit Music / HYBE」）；
+ *    或有任一段相同就算同集團（「HYBE / Pledis」與「HYBE / ADOR」都算 HYBE）。
+ * 2. 同場館或同月：未來 90 天內，和這位藝人在同一場館、或同城市同月份有演出（type = concert）的其他藝人。
+ *    場館只看 venue_name；location 只有對得到已知場館別名時才當場館。開票、直播等不算演出。
  * 3. 同分類：category 與 type 都相同（例如都是 K-Pop 團體），補足名額。
  * 同一層裡依未來活動多寡、再依名稱排序。每位只出現一次，標出最優先的那個理由。
  */
@@ -22,6 +24,8 @@ export type RelatedIdolInput = {
 
 export type RelatedEventInput = {
   idolId: string
+  /** 只有 concert 拿來比對場館、城市與計數；開票（ticketing）日期是開賣日，不是演出日。 */
+  type?: string | null
   date: string
   endDate?: string | null
   venueName?: string | null
@@ -57,32 +61,56 @@ function normalizeText(value: string | null | undefined): string {
   return (value ?? '').normalize('NFKC').replace(/臺/g, '台').replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
-/** 「HYBE / Pledis」→ 集團「hybe」；沒有斜線就是自己。 */
-export function agencyFamily(agency: string | null | undefined): string {
-  const normalized = normalizeText(agency)
-  return normalized.split('/')[0].trim()
+/** agency 用「/」「×」切段，回傳 [正規化比對鍵, 顯示文字]；順序照原字串。 */
+export function agencySegments(agency: string | null | undefined): { key: string; label: string }[] {
+  const text = (agency ?? '').normalize('NFKC')
+  return text
+    .split(/[/×]/)
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .map((label) => ({ key: normalizeText(label), label }))
 }
 
-function agencyFamilyLabel(agency: string | null | undefined): string {
-  return (agency ?? '').split('/')[0].trim()
+/** 同公司：切段後集合相同。同集團：有任一段相同（回傳那一段的顯示文字，依這位藝人的順序）。 */
+export function compareAgencies(
+  mine: string | null | undefined,
+  theirs: string | null | undefined,
+): { kind: 'agency' } | { kind: 'agency_family'; label: string } | null {
+  const a = agencySegments(mine)
+  const b = agencySegments(theirs)
+  if (a.length === 0 || b.length === 0) return null
+  const bKeys = new Set(b.map((seg) => seg.key))
+  const aKeys = new Set(a.map((seg) => seg.key))
+  if (aKeys.size === bKeys.size && [...aKeys].every((key) => bKeys.has(key))) return { kind: 'agency' }
+  const shared = a.find((seg) => bKeys.has(seg.key))
+  return shared ? { kind: 'agency_family', label: shared.label } : null
+}
+
+function isConcert(event: RelatedEventInput): boolean {
+  return event.type === 'concert'
 }
 
 type Place = { venueKey: string | null; venueLabel: string | null; cityKey: string | null; cityLabel: string | null; month: string }
 
-function placeOf(event: RelatedEventInput): Place | null {
+function placeOf(event: RelatedEventInput, today: string): Place | null {
   const start = toDateKey(event.date)
   if (!start) return null
-  const rawVenue = event.venueName?.trim() || event.location?.trim() || ''
-  const group = rawVenue ? lookupVenue(rawVenue) : null
-  const venueKey = group ? `alias:${group.key}` : rawVenue ? `raw:${normalizeText(rawVenue)}` : null
-  const venueLabel = group ? group.zh : rawVenue || null
-  const cityLabel = event.city?.trim() || group?.city || null
+  const venueName = event.venueName?.trim() || ''
+  const location = event.location?.trim() || ''
+  // 場館只看 venue_name；location 常常只是城市或「線上」，只有對得到已知場館別名時才當場館
+  const group = (venueName ? lookupVenue(venueName) : null) ?? (location ? lookupVenue(location) : null)
+  const venueKey = group ? `alias:${group.key}` : venueName ? `raw:${normalizeText(venueName)}` : null
+  const venueLabel = group ? group.zh : venueName || null
+  // 對到已知場館時用場館所在城市（避免「Taipei」與「台北」對不起來）
+  const cityLabel = group?.city || event.city?.trim() || null
+  // 已開始、還在進行的活動用「今天」的月份，避免 11/28～12/2 在 12 月還寫「11 月同在…」
+  const effective = start < today ? today : start
   return {
     venueKey,
     venueLabel,
     cityKey: cityLabel ? normalizeText(cityLabel) : null,
     cityLabel,
-    month: start.slice(0, 7),
+    month: effective.slice(0, 7),
   }
 }
 
@@ -113,7 +141,8 @@ export function pickRelatedIdols<T extends RelatedIdolInput>({
   now?: Date
   limit?: number
 }): RelatedIdol<T>[] {
-  const windowEvents = eventsInWindow(events, now)
+  const today = taipeiToday(now)
+  const windowEvents = eventsInWindow(events, now).filter(isConcert)
   const upcomingCount = new Map<string, number>()
   for (const event of windowEvents) upcomingCount.set(event.idolId, (upcomingCount.get(event.idolId) ?? 0) + 1)
 
@@ -123,7 +152,7 @@ export function pickRelatedIdols<T extends RelatedIdolInput>({
   const myCityMonths = new Map<string, { city: string; month: string }>()
   for (const event of windowEvents) {
     if (event.idolId !== idol.id) continue
-    const place = placeOf(event)
+    const place = placeOf(event, today)
     if (!place) continue
     if (place.venueKey && place.venueLabel) {
       myVenues.set(place.venueKey, place.venueLabel)
@@ -137,7 +166,7 @@ export function pickRelatedIdols<T extends RelatedIdolInput>({
   const orderedEvents = [...windowEvents].sort((a, b) => (toDateKey(a.date) ?? '').localeCompare(toDateKey(b.date) ?? ''))
   for (const event of orderedEvents) {
     if (event.idolId === idol.id) continue
-    const place = placeOf(event)
+    const place = placeOf(event, today)
     if (!place) continue
     let next: { kind: 'venue' | 'city_month'; reason: string; rank: number } | null = null
     if (place.venueKey && myVenues.has(place.venueKey)) {
@@ -153,17 +182,15 @@ export function pickRelatedIdols<T extends RelatedIdolInput>({
     if (next && (!existing || next.rank < existing.rank)) placeReason.set(event.idolId, next)
   }
 
-  const myAgency = normalizeText(idol.agency)
-  const myFamily = agencyFamily(idol.agency)
   const candidates: (RelatedIdol<T> & { count: number })[] = []
   for (const other of idols) {
     if (other.id === idol.id) continue
     let pick: { kind: RelatedReasonKind; reason: string } | null = null
-    const otherAgency = normalizeText(other.agency)
-    if (myAgency && otherAgency === myAgency) {
+    const agency = compareAgencies(idol.agency, other.agency)
+    if (agency?.kind === 'agency') {
       pick = { kind: 'agency', reason: '同公司' }
-    } else if (myFamily && agencyFamily(other.agency) === myFamily && otherAgency.includes('/') && myAgency.includes('/')) {
-      pick = { kind: 'agency_family', reason: `同屬 ${agencyFamilyLabel(idol.agency)}` }
+    } else if (agency?.kind === 'agency_family') {
+      pick = { kind: 'agency_family', reason: `同屬 ${agency.label}` }
     } else if (placeReason.has(other.id)) {
       const place = placeReason.get(other.id)!
       pick = { kind: place.kind, reason: place.reason }

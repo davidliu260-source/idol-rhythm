@@ -39,12 +39,41 @@ const rel = await import('../src/lib/relatedIdols.ts')
 const NOW = new Date('2026-11-30T15:00:00.000Z')
 
 const idol = (id, over = {}) => ({ id, name: id.toUpperCase(), agency: null, category: 'kpop', type: 'group', color: null, ...over })
-const ev = (idolId, date, over = {}) => ({ idolId, date, endDate: null, venueName: null, location: null, city: null, ...over })
+const ev = (idolId, date, over = {}) => ({ idolId, type: 'concert', date, endDate: null, venueName: null, location: null, city: null, ...over })
 
-await check('集團判斷：「HYBE / Pledis」→ hybe；沒有斜線就是自己', () => {
-  assert.equal(rel.agencyFamily('HYBE / Pledis'), 'hybe')
-  assert.equal(rel.agencyFamily('JYP Entertainment'), 'jyp entertainment')
-  assert.equal(rel.agencyFamily(null), '')
+await check('公司比對：切段集合相同＝同公司（順序不拘）；任一段相同＝同集團；全形斜線與 × 也切', () => {
+  assert.deepEqual(rel.compareAgencies('HYBE / BigHit Music', 'BigHit Music / HYBE'), { kind: 'agency' })
+  assert.deepEqual(rel.compareAgencies(' jyp  entertainment ', 'JYP Entertainment'), { kind: 'agency' })
+  assert.deepEqual(rel.compareAgencies('HYBE / Pledis', 'HYBE / ADOR'), { kind: 'agency_family', label: 'HYBE' })
+  assert.deepEqual(rel.compareAgencies('HYBE／Pledis', 'HYBE × Geffen Records'), { kind: 'agency_family', label: 'HYBE' })
+  assert.equal(rel.compareAgencies('JYP Entertainment', 'JYP Ent'), null)
+  assert.equal(rel.compareAgencies(null, 'JYP'), null)
+  assert.equal(rel.compareAgencies('', ''), null)
+})
+
+await check('場館只看 venue_name；location 是城市時不當場館；開票不算演出；對到場館用場館城市', () => {
+  const me = idol('me', { agency: 'A', category: null })
+  const idols = [me, idol('loc', { agency: 'B', category: null }), idol('tix', { agency: 'C', category: null }), idol('en', { agency: 'D', category: null })]
+  const events = [
+    ev('me', '2026-12-20', { location: '台北', city: '台北' }),
+    ev('me', '2026-12-21', { venueName: '臺北小巨蛋', city: 'Taipei' }),
+    ev('loc', '2027-01-10', { location: '台北', city: '台北' }),
+    ev('tix', '2026-12-22', { type: 'ticketing', venueName: '臺北小巨蛋', city: '台北' }),
+    ev('en', '2026-12-05', { venueName: 'Taipei Arena', city: 'Taipei City' }),
+  ]
+  const result = rel.pickRelatedIdols({ idol: me, idols, events, now: NOW })
+  assert.deepEqual(result.map((r) => [r.idol.id, r.reason]), [['en', '12 月同在臺北小巨蛋']])
+})
+
+await check('進行中的跨月活動用今天的月份', () => {
+  const me = idol('me', { agency: 'A', category: null })
+  const idols = [me, idol('o', { agency: 'B', category: null })]
+  const events = [
+    ev('me', '2026-11-28', { endDate: '2026-12-02', venueName: 'Zepp New Taipei' }),
+    ev('o', '2026-12-01', { venueName: 'Zepp New Taipei' }),
+  ]
+  const now = new Date('2026-12-01T04:00:00.000Z')
+  assert.deepEqual(rel.pickRelatedIdols({ idol: me, idols, events, now }).map((r) => r.reason), ['12 月同在Zepp New Taipei'])
 })
 
 await check('排序與理由：同公司 → 同集團 → 同場館同月 → 同場館他月 → 同城市同月 → 同分類', () => {
@@ -122,6 +151,8 @@ await check('自製封面：只用團體色與站內圖示或字母，不用 ava
 await check('推薦區塊：不傳 avatarUrl、連到 /idols/[slug]、伺服器元件；沒有推薦就不顯示', () => {
   const section = strip(read('src/app/idols/[slug]/RelatedIdolsSection.tsx'))
   assert.doesNotMatch(section, /avatarUrl/)
+  assert.match(section, /grid-cols-1 gap-2 sm:grid-cols-2/, '窄螢幕要單欄')
+  assert.match(section, /line-clamp-2[^"]*">\{reason\}/, '理由要能換行')
   assert.doesNotMatch(section, /'use client'/)
   assert.match(section, /href=\{`\/idols\/\$\{encodeURIComponent\(idol\.id\)\}`\}/)
   assert.match(section, /if \(related\.length === 0\) return null/)

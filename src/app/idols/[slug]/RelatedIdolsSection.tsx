@@ -24,7 +24,7 @@ export default async function RelatedIdolsSection({ slug }: { slug: string }) {
           你可能也喜歡
         </h2>
       </div>
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {related.map(({ idol, reason }) => {
           const color = resolveIdolColor({ slug: idol.id, color: idol.color, name: idol.name })
           return (
@@ -42,7 +42,7 @@ export default async function RelatedIdolsSection({ slug }: { slug: string }) {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-white/86">{idol.name}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-white/60">{reason}</p>
+                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-white/60">{reason}</p>
                 </div>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-white/40" />
               </Link>
@@ -51,7 +51,7 @@ export default async function RelatedIdolsSection({ slug }: { slug: string }) {
         })}
       </ul>
       <p className="mt-3 text-[11px] leading-5 text-white/56">
-        依同公司、同場館或同月份演出、同分類推薦。
+        依同公司、未來 90 天同場館或同城市同月份演出、同分類推薦。
       </p>
     </section>
   )
