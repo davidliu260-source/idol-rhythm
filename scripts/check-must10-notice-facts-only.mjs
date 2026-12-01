@@ -662,8 +662,10 @@ test('範圍守門：不改爬蟲存檔格式、不新增 migration（072 爬蟲
   const execFileSyncForSavedRemindersCols = (...args) => runCommandForUserFollows(...args).split('\n').filter((p) => p !== 'supabase/migrations/080_saved_events_reminders_insert_columns.sql').join('\n')
   const listMigrationsForSavedRemindersCols = (dir) => listMigrationsForUserFollows(dir).filter((name) => name !== '080_saved_events_reminders_insert_columns.sql')
   // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
-  const execFileSync = (...args) => execFileSyncForSavedRemindersCols(...args).split('\n').filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql').join('\n')
+  const execFileSync = (...args) => execFileSyncForSavedRemindersCols(...args).split('\n').filter((p) => p !== 'supabase/migrations/077_user_follows_insert_columns.sql')
+    .filter((p) => p !== 'supabase/migrations/079_fan_stats_refollow_dedupe.sql').join('\n') // 熱度防刷（取消再追蹤不算近 30 天新增）只放行 migration 079（內容由 check-fan-stats-refollow-dedupe.mjs 鎖住；另寫一段、不改 075／076／077／078 的放行行）
   const listDirectory = (dir) => listMigrationsForSavedRemindersCols(dir).filter((name) => name !== '077_user_follows_insert_columns.sql')
+    .filter((name) => name !== '079_fan_stats_refollow_dedupe.sql') // 熱度防刷（取消再追蹤不算近 30 天新增）只放行 migration 079（內容由 check-fan-stats-refollow-dedupe.mjs 鎖住；另寫一段、不改 075／076／077／078 的放行行）
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
   const base = git('merge-base', 'origin/main', 'HEAD').trim()
   const outside = text => text.split('\n').filter(Boolean).filter(path => ![...JYP_NOTICE_CRAWLER_FILES, ...T35_FILES, IDOL_FAN_STATS_MIGRATION, IDOL_EMBEDS_MIGRATION, ...CRAWLER_ALERTS_FILES, CRAWLER_ALERTS_MIGRATION, ...CRAWLER_UA_FILES, ...ASIA_FOUNDATION_FILES].includes(path)).join('\n')

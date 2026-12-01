@@ -208,6 +208,8 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   autoTranslateAllowed.push(':(exclude)supabase/migrations/080_saved_events_reminders_insert_columns.sql')
   // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
   autoTranslateAllowed.push(':(exclude)supabase/migrations/077_user_follows_insert_columns.sql')
+  // 熱度防刷（取消再追蹤不算近 30 天新增）只放行 migration 079（內容由 check-fan-stats-refollow-dedupe.mjs 鎖住；另寫一段、不改 075／076／077／078 的放行行）
+  autoTranslateAllowed.push(':(exclude)supabase/migrations/079_fan_stats_refollow_dedupe.sql')
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075
   autoTranslateAllowed.push(':(exclude)supabase/migrations/075_idol_fan_stats.sql')
   const changedProtected = execFileSync('git', ['diff', '--name-only', base, '--', ...protectedPaths, ...must3Allowed, b2v2Allowed, emptyShellAllowed, ...autoTranslateAllowed, ...t35Allowed, ...must12Allowed, syd1Allowed, revalidateAllowed, testErrorAllowed], { cwd, encoding: 'utf8' }).trim().split('\n').filter(Boolean)
@@ -220,6 +222,7 @@ check('核對受保護路徑與分支起點，以及 migration 編號（067 之�
   const listMigrationsForSavedRemindersCols = (dir, options) => listMigrationsForUserFollows(dir, options).filter((f) => (typeof f === 'string' ? f : f.name) !== '080_saved_events_reminders_insert_columns.sql')
   // 追蹤寫入權限收緊（user_follows 只能寫兩欄）只放行 migration 077（內容由 check-user-follows-insert-columns.mjs 鎖住；另寫一段、不改 075／076 的放行行）
   const readdirSync = (dir, options) => listMigrationsForSavedRemindersCols(dir, options).filter((f) => (typeof f === 'string' ? f : f.name) !== '077_user_follows_insert_columns.sql')
+    .filter((f) => (typeof f === 'string' ? f : f.name) !== '079_fan_stats_refollow_dedupe.sql') // 熱度防刷（取消再追蹤不算近 30 天新增）只放行 migration 079（內容由 check-fan-stats-refollow-dedupe.mjs 鎖住；另寫一段、不改 075／076／077／078 的放行行）
   // 藝人主頁豐富化 PR 4（站內追蹤人數與熱度）只放行 migration 075（075 另由 check-idol-fan-stats.mjs 鎖住）
   for (const file of readdirSync(new URL('supabase/migrations/', root), { withFileTypes: true }).filter((f) => f.name !== '075_idol_fan_stats.sql' && f.name !== '078_idol_media_embeds.sql')) {
     const number = file.name.match(/^\d+/)?.[0]
