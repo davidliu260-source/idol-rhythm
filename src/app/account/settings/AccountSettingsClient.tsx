@@ -203,6 +203,7 @@ function DangerZone({ currentEmail }: { currentEmail: string | null }) {
       </p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs leading-6 text-white/72">
         <li>追蹤的偶像（user_follows）</li>
+        <li>首次追蹤紀錄（第一次追蹤某藝人的時間；取消再追蹤不會改）</li>
         <li>收藏的活動（saved_events）</li>
         <li>個人提醒（reminders）</li>
         <li>站內通知（notifications）</li>
@@ -318,7 +319,7 @@ function DeleteAccountModal({
             {currentEmail ?? '—'}
           </span>
           <br />
-          以及所有追蹤、收藏、提醒、站內通知。
+          以及所有追蹤、首次追蹤紀錄、收藏、提醒、站內通知。
         </p>
 
         <label className="mt-4 flex flex-col gap-1.5">
